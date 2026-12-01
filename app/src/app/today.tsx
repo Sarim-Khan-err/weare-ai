@@ -7,7 +7,7 @@ import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/c
 import { DotNumber } from '@/components/dot-number';
 import { FireGlow } from '@/components/fire-glow';
 import { Glass, GlassScreen } from '@/components/glass';
-import { tabBarSpace, W } from '@/constants/weare';
+import { tabBarSpace, W, webTopSpace } from '@/constants/weare';
 import { dayLabel } from '@/lib/dates';
 import { generateDigest, loadDigest } from '@/lib/digest';
 import { mergePeople } from '@/lib/names';
@@ -105,7 +105,7 @@ export default function Today() {
 
   return (
     <GlassScreen light="top">
-    <SafeAreaView style={s.root} edges={['top']}>
+    <SafeAreaView style={[s.root, { paddingTop: webTopSpace }]} edges={['top']}>
       <View style={s.header}>
         <Pressable onPress={openDrawer} hitSlop={10} accessibilityLabel="Previous days" style={s.iconBtn}>
           <MenuGlyph />

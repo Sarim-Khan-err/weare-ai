@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuraOrb } from '@/components/aura-orb';
 import { DotNumber } from '@/components/dot-number';
 import { Glass, GlassScreen } from '@/components/glass';
-import { emberGlow, tabBarSpace, W } from '@/constants/weare';
+import { emberGlow, tabBarSpace, W, webTopSpace } from '@/constants/weare';
 import { useAlwaysOn } from '@/lib/always-on';
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
 import { processSegment, uploadSegment } from '@/lib/segments';
@@ -58,7 +58,7 @@ export default function Capture() {
 
   return (
     <GlassScreen light="center">
-    <SafeAreaView style={s.root} edges={['top']}>
+    <SafeAreaView style={[s.root, { paddingTop: webTopSpace }]} edges={['top']}>
       <View style={s.header}>
         <Text style={s.brand}>weare</Text>
         <Pressable onPress={() => router.navigate('/settings')} accessibilityLabel={`Listening mode: ${info.title}. Change`}>
@@ -83,7 +83,7 @@ export default function Capture() {
           )}
           {!isAlways && live && (
             <>
-              <DotNumber value={elapsed || '00:00'} dot={5} />
+              <DotNumber value={elapsed || '00:00'} dot={4.5} />
               <Ruler />
             </>
           )}

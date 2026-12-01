@@ -3,7 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FireGlow } from '@/components/fire-glow';
 import { Glass, GlassScreen } from '@/components/glass';
-import { tabBarSpace, W } from '@/constants/weare';
+import { tabBarSpace, W, webTopSpace } from '@/constants/weare';
 import { useAuth } from '@/lib/auth';
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
 
@@ -14,7 +14,7 @@ export default function Settings() {
 
   return (
     <GlassScreen light="corner">
-    <SafeAreaView style={s.root} edges={['top']}>
+    <SafeAreaView style={[s.root, { paddingTop: webTopSpace }]} edges={['top']}>
       <ScrollView contentContainerStyle={s.scroll}>
         <View style={s.column}>
           <Text style={s.title}>Settings</Text>

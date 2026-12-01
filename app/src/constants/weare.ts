@@ -44,8 +44,8 @@ export const emberGlow: ViewStyle = Platform.select({
   },
 })!;
 
-/**
- * Space to leave above the tab bar. On web the tabs float over the bottom of the screen;
- * on Android/iOS the native tab bar already reserves its own space.
- */
-export const tabBarSpace = Platform.OS === 'web' ? 96 : 20;
+/** Space to leave above the tab bar (the native tab bar reserves its own space). */
+export const tabBarSpace = 20;
+
+/** On web the tabs sit across the top of the page, so screens start below them. */
+export const webTopSpace = Platform.OS === 'web' ? 64 : 0;

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { W } from '@/constants/weare';
+import { W, webTopSpace } from '@/constants/weare';
 
 /**
  * Slide-in panel from the left, like the chat-history sidebar in Claude/ChatGPT.
@@ -38,7 +38,7 @@ export function SideDrawer({ open, onClose, children }: { open: boolean; onClose
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       </Animated.View>
       <Animated.View style={[s.panel, { width: panelWidth, transform: [{ translateX }] }]}>
-        <SafeAreaView style={s.flex} edges={['top', 'bottom', 'left']}>
+        <SafeAreaView style={[s.flex, { paddingTop: webTopSpace }]} edges={['top', 'bottom', 'left']}>
           <Text style={s.brand}>weare</Text>
           {children}
         </SafeAreaView>
