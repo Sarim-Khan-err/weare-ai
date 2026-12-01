@@ -14,6 +14,16 @@ import { cors, embed, generateStream, json } from '../_shared/ai.ts';
 //   {type:'error', message}                       if generation fails mid-way
 const NDJSON_HEADERS = { ...cors, 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-cache' };
 
+/** Logs how long each step took, e.g. "ask timing context=420ms first_word=1300ms done=2100ms". */
+function startTimer() {
+  const t0 = Date.now();
+  const marks: string[] = [];
+  return {
+    mark: (name: string) => marks.push(`${name}=${Date.now() - t0}ms`),
+    log: () => console.log('ask timing', marks.join(' ')),
+  };
+}
+
 function ndjsonOnce(events: unknown[]) {
   return new Response(events.map((e) => JSON.stringify(e)).join('\n') + '\n', { headers: NDJSON_HEADERS });
 }
@@ -49,38 +59,47 @@ Deno.serve(async (req) => {
     const timezone = typeof body.timezone === 'string' ? body.timezone : 'UTC';
     const userId = userData.user.id;
 
-    // Earlier turns come from the saved chat (RLS: only the caller's own chat is readable).
+    // Gather context in parallel: saved turns, meaning-based matches, latest moments.
+    // RLS keeps every query to the caller's own rows.
     let chatId: string | null = typeof body.chat_id === 'string' ? body.chat_id : null;
-    let history: Turn[] = [];
-    if (chatId) {
-      const { data: past, error: pastErr } = await db
+    const timer = startTimer();
+
+    const historyP = (async (): Promise<Turn[]> => {
+      if (!chatId) return [];
+      const { data, error } = await db
         .from('chat_messages')
         .select('role, content')
         .eq('chat_id', chatId)
         .order('created_at', { ascending: false })
         .limit(6);
-      if (pastErr) throw new Error(pastErr.message);
-      history = ((past ?? []) as Turn[]).reverse();
-    }
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as Turn[]).reverse();
+    })();
 
-    // 1. Find relevant moment ids: semantic matches (best effort) + most recent.
-    const ids = new Set<string>();
-    try {
-      const [qv] = await embed([question]);
-      const { data: hits } = await db.rpc('search_memory', { query_embedding: qv, match_count: MATCHES });
-      for (const h of (hits ?? []) as { segment_id: string | null; similarity: number }[]) {
-        if (h.segment_id && h.similarity > 0.35) ids.add(h.segment_id);
+    // Best effort: if embeddings are slow or busy we still answer from recent moments.
+    const semanticP = (async (): Promise<string[]> => {
+      try {
+        const [qv] = await embed([question], { fast: true });
+        const { data: hits } = await db.rpc('search_memory', { query_embedding: qv, match_count: MATCHES });
+        return ((hits ?? []) as { segment_id: string | null; similarity: number }[])
+          .filter((h) => h.segment_id && h.similarity > 0.35)
+          .map((h) => h.segment_id!);
+      } catch (e) {
+        console.warn('semantic search skipped:', e instanceof Error ? e.message : e);
+        return [];
       }
-    } catch (e) {
-      console.warn('semantic search skipped:', e instanceof Error ? e.message : e);
-    }
-    const { data: recent } = await db
+    })();
+
+    const recentP = db
       .from('segments')
       .select('id')
       .eq('status', 'extracted')
       .order('started_at', { ascending: false })
       .limit(RECENT);
-    for (const r of recent ?? []) ids.add(r.id);
+
+    const [history, semanticIds, { data: recent }] = await Promise.all([historyP, semanticP, recentP]);
+    timer.mark('context');
+    const ids = new Set<string>([...semanticIds, ...(recent ?? []).map((r) => r.id)]);
 
     // Save the exchange to the chat (creating it on the first question) and reply.
     const save = async (answer: string, sources: unknown[]): Promise<string> => {
@@ -159,6 +178,7 @@ Rules:
         try {
           let answer = '';
           for await (const text of chunks) {
+            if (!answer) timer.mark('first_word');
             answer += text;
             send({ type: 'delta', text });
           }
@@ -171,6 +191,8 @@ Rules:
             .map((m, i) => ({ ref: `M${i + 1}`, segment_id: m.id, happened_at: m.started_at, summary: m.summary }))
             .filter((_, i) => cited.has(i));
           send({ type: 'done', answer, sources, chat_id: await save(answer, sources) });
+          timer.mark('done');
+          timer.log();
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
           console.error('ask stream', message);

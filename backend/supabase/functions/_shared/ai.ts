@@ -19,21 +19,65 @@ export function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 }
 
+const TEMPORARY = [429, 500, 502, 503, 504];
+
 /**
  * fetch with retries for temporary provider errors (rate limits, overloads).
  * Free tiers return 429/503 at busy times; waiting a few seconds usually succeeds.
+ * `headersTimeoutMs` caps the wait for the response to START (not the body, so streams can run long).
  */
-export async function fetchRetry(url: string, init: RequestInit, attempts = 4): Promise<Response> {
+export async function fetchRetry(
+  url: string,
+  init: RequestInit,
+  attempts = 4,
+  headersTimeoutMs?: number,
+): Promise<Response> {
   let res: Response | undefined;
   for (let i = 0; i < attempts; i++) {
-    res = await fetch(url, init);
-    if (![429, 500, 502, 503, 504].includes(res.status)) return res;
+    const ctrl = new AbortController();
+    const timer = headersTimeoutMs ? setTimeout(() => ctrl.abort(), headersTimeoutMs) : undefined;
+    try {
+      res = await fetch(url, { ...init, signal: ctrl.signal });
+    } catch (e) {
+      if (ctrl.signal.aborted) throw new Error(`Timed out after ${headersTimeoutMs}ms`);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!TEMPORARY.includes(res.status)) return res;
     if (i < attempts - 1) {
       await res.body?.cancel();
       await new Promise((r) => setTimeout(r, 1500 * 2 ** i)); // 1.5s, 3s, 6s
     }
   }
   return res!;
+}
+
+// ---- Gemini "busy" memory (a simple circuit breaker).
+// Free Gemini is often overloaded for minutes at a time. After one busy answer we skip it
+// for a while and go straight to Groq, instead of making every request wait for retries.
+// State lives per function instance, which is enough: warm instances serve most requests.
+const GEMINI_COOLDOWN_MS = 5 * 60 * 1000;
+let geminiBusyUntil = 0;
+
+const geminiReady = () => Date.now() >= geminiBusyUntil;
+
+function noteGeminiFailure(reason: string) {
+  geminiBusyUntil = Date.now() + GEMINI_COOLDOWN_MS;
+  console.warn(`gemini busy (${reason}); using groq for ${GEMINI_COOLDOWN_MS / 60000} min`);
+}
+
+/** One quick Gemini call: no retries, short time limit, and trips the busy memory on failure. */
+async function geminiFetch(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  if (!geminiReady()) throw new Error('Gemini recently busy; skipped');
+  try {
+    const res = await fetchRetry(url, init, 1, timeoutMs);
+    if (TEMPORARY.includes(res.status)) noteGeminiFailure(`HTTP ${res.status}`);
+    return res;
+  } catch (e) {
+    noteGeminiFailure(e instanceof Error ? e.message : 'network error');
+    throw e;
+  }
 }
 
 const groqAuth = () => ({ Authorization: `Bearer ${Deno.env.get('GROQ_API_KEY')}` });
@@ -79,9 +123,14 @@ async function toLatinScript(text: string): Promise<string> {
   }
 }
 
-/** 768-dim embeddings (matches vector(768) in the schema). */
-export async function embed(texts: string[]): Promise<number[][]> {
-  const res = await fetchRetry(`${GEMINI}/${EMBED_MODEL}:batchEmbedContents`, {
+/**
+ * 768-dim embeddings (matches vector(768) in the schema).
+ * `fast`: for someone waiting (Ask) — one try, 3s limit, skipped while Gemini is busy.
+ * Default: background work (processing a moment) — patient retries.
+ */
+export async function embed(texts: string[], { fast = false } = {}): Promise<number[][]> {
+  const url = `${GEMINI}/${EMBED_MODEL}:batchEmbedContents`;
+  const init: RequestInit = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...geminiAuth() },
     body: JSON.stringify({
@@ -91,7 +140,8 @@ export async function embed(texts: string[]): Promise<number[][]> {
         outputDimensionality: 768,
       })),
     }),
-  });
+  };
+  const res = fast ? await geminiFetch(url, init, 3000) : await fetchRetry(url, init, 4, 15000);
   if (!res.ok) throw new Error(`Embeddings ${res.status}: ${await res.text()}`);
   return ((await res.json()).embeddings ?? []).map((e: { values: number[] }) => e.values);
 }
@@ -106,8 +156,8 @@ type GenerateOptions = {
 };
 
 /**
- * Generate text (or JSON when `schema` is set). Gemini first with 2 quick tries;
- * free Gemini is often overloaded, so fall back to a Groq chat model.
+ * Generate text (or JSON when `schema` is set). One quick Gemini try (skipped while it is
+ * known to be busy), then a Groq chat model.
  */
 export async function generate(opts: GenerateOptions): Promise<string> {
   try {
@@ -125,7 +175,7 @@ export async function generate(opts: GenerateOptions): Promise<string> {
 export async function* generateStream(opts: GenerateOptions): AsyncGenerator<string> {
   let res: Response;
   try {
-    res = await fetchRetry(
+    res = await geminiFetch(
       `${GEMINI}/${GEMINI_MODEL}:streamGenerateContent?alt=sse`,
       {
         method: 'POST',
@@ -136,7 +186,7 @@ export async function* generateStream(opts: GenerateOptions): AsyncGenerator<str
           generationConfig: { temperature: opts.temperature ?? 0.2 },
         }),
       },
-      2,
+      5000,
     );
     if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
   } catch (e) {
@@ -190,7 +240,7 @@ async function* sseData(res: Response): AsyncGenerator<string> {
 }
 
 async function generateGemini({ prompt, system, schema, temperature = 0.2 }: GenerateOptions): Promise<string> {
-  const res = await fetchRetry(
+  const res = await geminiFetch(
     `${GEMINI}/${GEMINI_MODEL}:generateContent`,
     {
       method: 'POST',
@@ -204,7 +254,7 @@ async function generateGemini({ prompt, system, schema, temperature = 0.2 }: Gen
         },
       }),
     },
-    2,
+    8000, // non-streamed calls (extraction) return the whole answer, so allow longer
   );
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
   const text = (await res.json()).candidates?.[0]?.content?.parts?.[0]?.text;
