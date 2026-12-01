@@ -4,9 +4,31 @@
     {
       "name": "weare-web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["--prefix", "app", "expo", "start", "--web", "--port", "8081"],
+      "runtimeArgs": [
+        "--prefix",
+        "app",
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8081"
+      ],
       "cwd": "app",
       "port": 8081
+    },
+    {
+      "name": "weare-site",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "http-server",
+        "site",
+        "-p",
+        "8090",
+        "-c-",
+        "--silent"
+      ],
+      "port": 8090
     }
   ]
 }
