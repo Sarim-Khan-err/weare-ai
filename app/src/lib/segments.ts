@@ -44,3 +44,12 @@ export async function uploadSegment(uri: string, startedAt: Date, endedAt: Date,
   }
   return id;
 }
+
+/**
+ * Ask the server to transcribe + understand a segment. Fire-and-forget from the UI:
+ * the function records 'failed' on the row itself, and Today shows the status.
+ */
+export async function processSegment(id: string) {
+  const { error } = await supabase.functions.invoke('process-segment', { body: { segment_id: id } });
+  if (error) throw error;
+}

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
-import { uploadSegment } from '@/lib/segments';
+import { processSegment, uploadSegment } from '@/lib/segments';
 import { useRecorder } from '@/lib/use-recorder';
 import { W } from '@/constants/weare';
 
@@ -14,7 +14,10 @@ export default function Home() {
     const secs = Math.round((end.getTime() - start.getTime()) / 1000);
     setLastSaved(`${secs}s captured · saving…`);
     uploadSegment(uri, start, end, mode)
-      .then(() => setLastSaved(`${secs}s saved to your memory`))
+      .then((id) => {
+        setLastSaved(`${secs}s saved · see it in Today`);
+        processSegment(id).catch(() => {}); // status is tracked on the row; Today shows failures
+      })
       .catch((e) => setLastSaved(`Not saved: ${e instanceof Error ? e.message : 'upload failed'}`));
   });
   const { stop } = rec;
