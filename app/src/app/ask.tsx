@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -38,6 +39,9 @@ const SUGGESTIONS = ['What happened today?', 'What do I need to do?', 'Who did I
  * menu (☰) opens a sidebar of recent chats, compose starts a new chat, a centred
  * greeting on a fresh chat, and a composer card with mic + send at the bottom.
  */
+/** Web draws its own square focus ring; the composer already glows when focused. */
+const noOutline = { outlineStyle: 'none' } as unknown as TextStyle;
+
 export default function Ask() {
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState('');
@@ -216,7 +220,7 @@ export default function Ask() {
                 }}
                 placeholder={empty ? 'Ask about your day…' : 'Reply…'}
                 placeholderTextColor={W.muted}
-                style={s.input}
+                style={[s.input, noOutline]}
                 editable={!busy}
               />
             )}
@@ -440,7 +444,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 18, paddingTop: 14, paddingBottom: 10, gap: 6,
   },
   composerLive: { borderColor: W.glow },
-  input: { color: W.text, fontSize: 16, minHeight: 24, maxHeight: 160, paddingVertical: 2, outlineWidth: 0 },
+  input: { color: W.text, fontSize: 16, minHeight: 24, maxHeight: 160, paddingVertical: 2 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mic: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   micLive: { backgroundColor: W.flame },
