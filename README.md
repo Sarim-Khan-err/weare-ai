@@ -16,7 +16,7 @@ A personal AI memory. It listens through your day, remembers conversations, idea
 
 | Tab | What it does |
 |---|---|
-| **Capture** | Record a moment. Three modes in Settings: Session (tap on/off), Hold to talk, Always on (Android service, not built yet) |
+| **Capture** | Record a moment. Three modes in Settings: Session (tap on/off), Hold to talk, Always on (Android: listens in the background with a notification, keeps only speech, drops silence on the phone) |
 | **Today** | The day as a timeline: summary of the day, each moment with tasks (tick off), ideas, people and who said what. ☰ browses previous days |
 | **Ask** | Chat with your memory, by text or voice. Streamed, cited answers; chat history in the ☰ sidebar |
 | **Settings** | Capture mode, account, sign out |
@@ -53,6 +53,18 @@ npm run typecheck         # app + tests
 npm run lint              # ESLint (React hooks rules)
 ```
 
+### Android builds on Windows
+
+- Windows long paths must be on (`LongPathsEnabled = 1`, set once as admin), and the build uses
+  CMake 3.31 + Ninja 1.12 from `D:\Android\cmake-new` (`android/local.properties`:
+  `cmake.dir=D:/Android/cmake-new`). The SDK's CMake 3.22 can't handle the long native paths.
+- Gradle's cache lives on D: — set `GRADLE_USER_HOME=D:\gradle-home` before building.
+- Standalone app (no computer needed): `android\gradlew.bat -p android app:assembleRelease -PreactNativeArchitectures=arm64-v8a`,
+  then `adb install -r android/app/build/outputs/apk/release/app-release.apk`. It's signed with the debug
+  key, fine for personal installs; a real release key is needed before the Play Store.
+- `modules/weare-clock` is a tiny local native module: a tick that keeps reaching JS in the background
+  (React Native pauses JS timers there), which always-on listening runs on.
+
 From `backend/`:
 
 ```bash
@@ -62,7 +74,7 @@ npx supabase functions deploy <name> --remote=<project-ref> --use-api
 
 ## Roadmap
 
-- **Week 1:** ✅ app shell, capture modes, Google sign-in, uploads · ⏳ always-on Android service + on-device speech detection, power-button assistant trigger, Quick Settings tile (need a phone)
+- **Week 1:** ✅ app shell, capture modes, Google sign-in, uploads · ✅ always-on Android service + on-device speech detection · ⏳ power-button assistant trigger, Quick Settings tile
 - **Week 2:** ✅ transcription, understanding, Today timeline, who-said-what
 - **Week 3:** ✅ Ask (chat, voice, history, streaming), days history, day summary, tests · ⏳ "me vs others" voice recognition
 - **Before other users:** landing page + privacy policy (to publish Google sign-in), paid / no-training AI tiers
