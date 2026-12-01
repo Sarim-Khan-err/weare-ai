@@ -3,16 +3,19 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
+import { uploadSegment } from '@/lib/segments';
 import { useRecorder } from '@/lib/use-recorder';
 import { W } from '@/constants/weare';
 
 export default function Home() {
   const { mode } = useCaptureMode();
   const [lastSaved, setLastSaved] = useState<string | null>(null);
-  const rec = useRecorder((_uri, start, end) => {
+  const rec = useRecorder((uri, start, end) => {
     const secs = Math.round((end.getTime() - start.getTime()) / 1000);
-    setLastSaved(`${secs}s captured · upload comes next`);
-    // TODO(week 1): upload chunk to Supabase storage + insert segment row.
+    setLastSaved(`${secs}s captured · saving…`);
+    uploadSegment(uri, start, end, mode)
+      .then(() => setLastSaved(`${secs}s saved to your memory`))
+      .catch((e) => setLastSaved(`Not saved: ${e instanceof Error ? e.message : 'upload failed'}`));
   });
   const { stop } = rec;
   // Changing capture mode ends any recording from the previous mode.

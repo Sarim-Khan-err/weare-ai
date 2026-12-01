@@ -2,11 +2,13 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { W } from '@/constants/weare';
+import { useAuth } from '@/lib/auth';
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 export default function Settings() {
   const { mode, setMode } = useCaptureMode();
+  const { session, signOut } = useAuth();
 
   return (
     <SafeAreaView style={s.root}>
@@ -30,10 +32,12 @@ export default function Settings() {
 
         <Text style={s.section}>ACCOUNT</Text>
         <View style={s.card}>
-          <Text style={s.hint}>
-            {isSupabaseConfigured ? 'Backend connected. Sign-in comes next.' : 'Backend not configured. Add app/.env.'}
-          </Text>
+          <Text style={s.cardTitle}>{session?.user.email ?? 'Not signed in'}</Text>
+          <Text style={s.hint}>{isSupabaseConfigured ? 'Synced to your private memory.' : 'Backend not configured. Add app/.env.'}</Text>
         </View>
+        <Pressable onPress={signOut} style={s.card}>
+          <Text style={[s.cardTitle, { color: '#E5484D' }]}>Sign out</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

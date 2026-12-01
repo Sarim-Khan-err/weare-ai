@@ -33,6 +33,6 @@ mic → VAD (on phone) → speech chunk → Supabase Storage → Whisper (Groq) 
 
 1. Supabase project → run `backend/supabase/migrations/0001_init.sql` in the SQL editor; enable Google auth.
 2. Groq API key (transcription), Google AI Studio key (Gemini). These go in Supabase edge function secrets, **never** in the app.
-3. Copy `app/.env.example` to `app/.env` and fill in the Supabase URL + anon key.
+3. Copy `app/.env.example` to `app/.env` and fill in the Supabase URL + publishable key.
 
 > Free AI tiers may use data for training. Fine for solo testing; switch to paid/no-training tiers before other users join.
