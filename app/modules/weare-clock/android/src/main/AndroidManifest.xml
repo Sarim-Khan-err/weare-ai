@@ -1,1 +1,14 @@
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <service
+      android:name="ai.weare.clock.ListenTileService"
+      android:exported="true"
+      android:label="Weare"
+      android:icon="@android:drawable/ic_btn_speak_now"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

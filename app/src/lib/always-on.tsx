@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { AppState, Platform } from 'react-native';
 
 import { useCaptureMode } from '@/lib/capture-mode';
+import { onListenToggle } from '@/lib/listen-intent';
 import { processSegment, SPEECH_RECORDING, uploadSegment } from '@/lib/segments';
 
 import { everyMs } from '../../modules/weare-clock';
@@ -47,7 +48,7 @@ type Ctx = {
 const AlwaysOnContext = createContext<Ctx | null>(null);
 
 export function AlwaysOnProvider({ children }: { children: ReactNode }) {
-  const { mode } = useCaptureMode();
+  const { mode, setMode } = useCaptureMode();
   const recorder = useAudioRecorder(OPTIONS);
   const [on, setOnState] = useState(false);
   const [running, setRunning] = useState(false);
@@ -80,6 +81,23 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
     setOnState(v);
     AsyncStorage.setItem(ON_KEY, v ? '1' : '0').catch(() => {});
   };
+
+  // Quick Settings tile: switch to always-on and flip listening. Refs keep the latest values
+  // because the subscription is made once.
+  const latest = useRef({ on, mode, setMode, setOn });
+  useEffect(() => {
+    latest.current = { on, mode, setMode, setOn };
+  });
+  useEffect(
+    () =>
+      onListenToggle(() => {
+        const l = latest.current;
+        const turningOn = !(l.on && l.mode === 'always_on');
+        if (l.mode !== 'always_on') l.setMode('always_on');
+        l.setOn(turningOn);
+      }),
+    [],
+  );
 
   const active = on && mode === 'always_on' && Platform.OS !== 'web';
 
