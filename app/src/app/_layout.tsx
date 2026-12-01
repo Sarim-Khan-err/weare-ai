@@ -1,4 +1,5 @@
-import { DarkTheme, ThemeProvider } from 'expo-router';
+import { DefaultTheme, ThemeProvider, type Theme } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -13,9 +14,16 @@ import { backfillSearchVectors } from '@/lib/maintenance';
 
 SplashScreen.preventAutoHideAsync();
 
+// Light, warm theme for navigation chrome (brand/README.md).
+const WeareTheme: Theme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: W.bg, card: W.bg, text: W.text, border: W.line, primary: W.accent },
+};
+
 export default function RootLayout() {
   return (
-    <ThemeProvider value={DarkTheme}>
+    <ThemeProvider value={WeareTheme}>
+      <StatusBar style="dark" />
       <AnimatedSplashOverlay />
       <AuthProvider>
         <Gate />

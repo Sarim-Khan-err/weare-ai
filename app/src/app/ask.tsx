@@ -15,7 +15,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/components/side-drawer';
-import { W } from '@/constants/weare';
+import { AuraOrb } from '@/components/aura-orb';
+import { Glass, GlassScreen } from '@/components/glass';
+import { emberGlow, W } from '@/constants/weare';
 import {
   askMemory,
   deleteChat,
@@ -44,6 +46,7 @@ export default function Ask() {
   const [chatTitle, setChatTitle] = useState<string | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const [focused, setFocused] = useState(false);
 
   // ---- Voice: tap mic, speak, tap stop -> text lands in the composer to review -> user sends.
   const [transcribing, setTranscribing] = useState(false);
@@ -136,6 +139,7 @@ export default function Ask() {
   const canSend = input.trim().length > 0 && !busy && !rec.isRecording && !transcribing;
 
   return (
+    <GlassScreen light="bottom">
     <SafeAreaView style={s.root}>
       {/* Header: menu · title · new chat */}
       <View style={s.header}>
@@ -151,14 +155,12 @@ export default function Ask() {
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {empty ? (
           <View style={s.welcome}>
-            <View style={s.orb}>
-              <View style={s.orbCore} />
-            </View>
+            <AuraOrb size={150} />
             <Text style={s.greeting}>What would you like to remember?</Text>
             <View style={s.chips}>
               {SUGGESTIONS.map((q) => (
-                <Pressable key={q} onPress={() => send(q)} style={({ pressed }) => [s.chip, pressed && s.pressed]}>
-                  <Text style={s.chipText}>{q}</Text>
+                <Pressable key={q} onPress={() => send(q)} style={({ pressed }) => [s.chipWrap, pressed && s.pressed]}>
+                  <Glass radius={999} style={s.chip}><Text style={s.chipText}>{q}</Text></Glass>
                 </Pressable>
               ))}
             </View>
@@ -190,7 +192,7 @@ export default function Ask() {
         {/* Composer card: text on top, actions below — mic, then send */}
         <View style={s.composerWrap}>
           {(voiceError || rec.error) && <Text style={s.error}>{voiceError ?? rec.error}</Text>}
-          <View style={[s.composer, rec.isRecording && s.composerLive]}>
+          <Glass strong style={[s.composer, (focused || rec.isRecording) && [s.composerLive, emberGlow]]}>
             {rec.isRecording || transcribing ? (
               <View style={s.live}>
                 <View style={[s.liveDot, transcribing && s.liveDotIdle]} />
@@ -199,6 +201,8 @@ export default function Ask() {
             ) : (
               <TextInput
                 ref={inputRef}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
                 multiline
                 value={input}
                 onChangeText={setInput}
@@ -235,7 +239,7 @@ export default function Ask() {
                 <Text style={[s.sendText, !canSend && s.sendTextIdle]}>↑</Text>
               </Pressable>
             </View>
-          </View>
+          </Glass>
         </View>
       </KeyboardAvoidingView>
 
@@ -250,6 +254,7 @@ export default function Ask() {
         onDelete={removeChat}
       />
     </SafeAreaView>
+    </GlassScreen>
   );
 }
 
@@ -386,7 +391,7 @@ function renderCitations(text: string) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: W.bg },
+  root: { flex: 1 },
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
   off: { opacity: 0.3 },
@@ -398,29 +403,25 @@ const s = StyleSheet.create({
 
   // Fresh chat
   welcome: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 18 },
-  orb: {
-    width: 56, height: 56, borderRadius: 28, borderWidth: 1, borderColor: W.line,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  orbCore: { width: 8, height: 8, borderRadius: 4, backgroundColor: W.accent },
-  greeting: { color: W.text, fontSize: 24, fontWeight: '300', textAlign: 'center', maxWidth: 420 },
+  greeting: { color: W.text, fontSize: 28, fontWeight: '200', textAlign: 'center', maxWidth: 420, letterSpacing: -0.3 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, maxWidth: 520 },
-  chip: { borderWidth: 1, borderColor: W.line, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
+  chipWrap: { borderRadius: 999 },
+  chip: { paddingVertical: 10, paddingHorizontal: 16 },
   chipText: { color: W.text, fontSize: 13 },
 
   // Conversation
   scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, alignItems: 'center' },
   column: { width: '100%', maxWidth: 680 },
   userBubble: {
-    alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: W.surface,
-    borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 20,
+    alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: 'rgba(28,21,16,0.06)',
+    borderRadius: 22, paddingVertical: 11, paddingHorizontal: 16, marginBottom: 20,
   },
   userText: { color: W.text, fontSize: 15, lineHeight: 22 },
   answer: { marginBottom: 24, gap: 12 },
-  answerText: { color: W.text, fontSize: 16, lineHeight: 25, fontWeight: '300' },
+  answerText: { color: W.text, fontSize: 17, lineHeight: 26, fontWeight: '300' },
   cite: { color: W.accent, fontFamily: W.mono, fontSize: 11 },
   caret: { color: W.accent },
-  sources: { gap: 8, borderLeftWidth: 1, borderLeftColor: W.line, paddingLeft: 12 },
+  sources: { gap: 8, borderLeftWidth: 2, borderLeftColor: W.glow, paddingLeft: 12 },
   source: { flexDirection: 'row', gap: 10 },
   sourceRef: { color: W.accent, fontFamily: W.mono, fontSize: 11, width: 22, paddingTop: 2 },
   sourceText: { flex: 1, color: W.muted, fontSize: 13, lineHeight: 19 },
@@ -434,27 +435,27 @@ const s = StyleSheet.create({
   // Composer
   composerWrap: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 96, alignItems: 'center' },
   composer: {
-    width: '100%', maxWidth: 680, backgroundColor: W.surface, borderRadius: 24,
-    borderWidth: 1, borderColor: W.line, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, gap: 6,
+    width: '100%', maxWidth: 680, borderRadius: 28,
+    paddingHorizontal: 18, paddingTop: 14, paddingBottom: 10, gap: 6,
   },
-  composerLive: { borderColor: W.accent },
+  composerLive: { borderColor: W.glow },
   input: { color: W.text, fontSize: 16, minHeight: 24, maxHeight: 160, paddingVertical: 2 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mic: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  micLive: { backgroundColor: W.accent },
-  stopSquare: { width: 11, height: 11, borderRadius: 2, backgroundColor: W.bg },
-  send: { width: 34, height: 34, borderRadius: 17, backgroundColor: W.accent, alignItems: 'center', justifyContent: 'center' },
+  micLive: { backgroundColor: W.flame },
+  stopSquare: { width: 11, height: 11, borderRadius: 2, backgroundColor: W.onAccent },
+  send: { width: 36, height: 36, borderRadius: 18, backgroundColor: W.text, alignItems: 'center', justifyContent: 'center' },
   sendIdle: { backgroundColor: W.line },
-  sendText: { color: W.bg, fontSize: 17, fontWeight: '700' },
+  sendText: { color: W.onAccent, fontSize: 17, fontWeight: '700' },
   sendTextIdle: { color: W.muted },
   live: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 24 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: W.accent },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: W.flame },
   liveDotIdle: { backgroundColor: W.muted },
   liveText: { color: W.text, fontSize: 15, fontFamily: W.mono },
-  error: { color: '#E5484D', fontSize: 13, marginBottom: 8, width: '100%', maxWidth: 680 },
+  error: { color: W.danger, fontSize: 13, marginBottom: 8, width: '100%', maxWidth: 680 },
 
   // Sidebar
-  panelNew: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 10, borderRadius: 12 },
+  panelNew: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 999, backgroundColor: W.glow },
   panelNewText: { color: W.text, fontSize: 15 },
   chatDelete: { color: W.muted, fontSize: 12, paddingHorizontal: 4 },
 });

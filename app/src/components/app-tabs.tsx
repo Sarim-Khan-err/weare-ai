@@ -3,13 +3,14 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { W } from '@/constants/weare';
 
 export default function AppTabs() {
-  const colors = { background: W.bg, backgroundElement: W.surface, text: W.text };
+  const colors = { background: W.bg, backgroundElement: W.glow, text: W.text };
 
   return (
     <NativeTabs
       backgroundColor={colors.background}
       indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
+      iconColor={{ default: W.muted, selected: W.accent }}
+      labelStyle={{ default: { color: W.muted }, selected: { color: colors.text } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Capture</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon

@@ -1,45 +1,66 @@
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FireGlow } from '@/components/fire-glow';
+import { Glass, GlassScreen } from '@/components/glass';
 import { W } from '@/constants/weare';
 import { useAuth } from '@/lib/auth';
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
-import { isSupabaseConfigured } from '@/lib/supabase';
 
 export default function Settings() {
   const { mode, setMode } = useCaptureMode();
   const { session, signOut } = useAuth();
+  const email = session?.user.email;
 
   return (
+    <GlassScreen light="corner">
     <SafeAreaView style={s.root}>
-      <ScrollView contentContainerStyle={s.content}>
-        <Text style={s.title}>Settings</Text>
+      <ScrollView contentContainerStyle={s.scroll}>
+        <View style={s.column}>
+          <Text style={s.title}>Settings</Text>
 
-        <Text style={s.section}>CAPTURE</Text>
-        {CAPTURE_MODES.map((m) => {
-          const on = m.id === mode;
-          return (
-            <Pressable key={m.id} onPress={() => setMode(m.id)} style={[s.card, on && s.cardOn]}>
-              <View style={s.row}>
-                <Text style={s.cardTitle}>{m.title}</Text>
-                <View style={[s.dot, on && s.dotOn]} />
+          <Text style={s.section}>LISTENING</Text>
+          <View style={s.modes} accessibilityRole="radiogroup">
+            {CAPTURE_MODES.map((m) => {
+              const on = m.id === mode;
+              return (
+                <Pressable
+                  key={m.id}
+                  onPress={() => setMode(m.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  style={({ pressed }) => [s.cardWrap, pressed && s.pressed]}>
+                  <Glass strong radius={24} style={s.card}>
+                  {on && <FireGlow strength={0.8} />}
+                  <View style={s.row}>
+                    <Text style={s.cardTitle}>{m.title}</Text>
+                    <View style={[s.radio, on && s.radioOn]}>{on && <Text style={s.radioCheck}>✓</Text>}</View>
+                  </View>
+                  </Glass>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text style={s.section}>ACCOUNT</Text>
+          <Glass strong radius={24} style={s.card}>
+            <View style={s.accountRow}>
+              <View style={s.avatar}>
+                <Text style={s.avatarText}>{(email?.[0] ?? '?').toUpperCase()}</Text>
               </View>
-              <Text style={s.hint}>{m.hint}</Text>
-              <Text style={s.battery}>{m.battery}</Text>
-            </Pressable>
-          );
-        })}
+              <View style={s.flex}>
+                <Text style={s.cardTitle} numberOfLines={1}>{email ?? 'Not signed in'}</Text>
+              </View>
+            </View>
+          </Glass>
 
-        <Text style={s.section}>ACCOUNT</Text>
-        <View style={s.card}>
-          <Text style={s.cardTitle}>{session?.user.email ?? 'Not signed in'}</Text>
-          <Text style={s.hint}>{isSupabaseConfigured ? 'Synced to your private memory.' : 'Backend not configured. Add app/.env.'}</Text>
+          <Pressable onPress={() => confirmSignOut(signOut)} style={({ pressed }) => [s.signOut, pressed && s.pressed]}>
+            <Text style={s.signOutText}>Sign out</Text>
+          </Pressable>
         </View>
-        <Pressable onPress={() => confirmSignOut(signOut)} style={s.card}>
-          <Text style={[s.cardTitle, { color: '#E5484D' }]}>Sign out</Text>
-        </Pressable>
       </ScrollView>
     </SafeAreaView>
+    </GlassScreen>
   );
 }
 
@@ -56,16 +77,26 @@ function confirmSignOut(signOut: () => void) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: W.bg },
-  content: { padding: 24, paddingBottom: 120, gap: 10 },
-  title: { color: W.text, fontSize: 28, fontWeight: '300', marginBottom: 12 },
-  section: { color: W.muted, fontFamily: W.mono, fontSize: 11, letterSpacing: 2, marginTop: 16 },
-  card: { backgroundColor: W.surface, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: W.surface, gap: 6 },
-  cardOn: { borderColor: W.accent },
+  root: { flex: 1 },
+  flex: { flex: 1 },
+  pressed: { opacity: 0.85 },
+  scroll: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 120, alignItems: 'center' },
+  column: { width: '100%', maxWidth: 620, gap: 12 },
+  title: { color: W.text, fontSize: 36, fontWeight: '200', letterSpacing: -0.5, marginBottom: 8 },
+  section: { color: W.muted, fontFamily: W.mono, fontSize: 10, letterSpacing: 2, marginTop: 18 },
+
+  modes: { gap: 12 },
+  cardWrap: { borderRadius: 24 },
+  card: { padding: 20, gap: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitle: { color: W.text, fontSize: 16 },
-  hint: { color: W.muted, fontSize: 13, lineHeight: 18 },
-  battery: { color: W.muted, fontFamily: W.mono, fontSize: 11 },
-  dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: W.line },
-  dotOn: { backgroundColor: W.accent, borderColor: W.accent },
+  cardTitle: { color: W.text, fontSize: 17 },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: W.line, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { backgroundColor: W.accent, borderColor: W.accent },
+  radioCheck: { color: W.onAccent, fontSize: 13, fontWeight: '700' },
+
+  accountRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: W.glow, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: W.accent, fontSize: 18, fontWeight: '600' },
+  signOut: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 24, marginTop: 8 },
+  signOutText: { color: W.danger, fontSize: 15 },
 });

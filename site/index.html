@@ -4,74 +4,71 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Weare AI · your day, remembered</title>
-  <meta name="description" content="Weare AI is a personal memory. It listens through your day, remembers conversations, people, ideas and plans, and answers when you ask.">
-  <meta name="theme-color" content="#0a0b0d">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta name="description" content="Weare AI remembers your day: the people, ideas and promises. Ask it anything.">
+  <meta name="theme-color" content="#f4f2ef">
+  <meta property="og:title" content="Weare AI · your day, remembered">
+  <meta property="og:description" content="Weare AI remembers your day: the people, ideas and promises. Ask it anything.">
+  <meta property="og:image" content="og.png">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="wrap">
+  <div class="ambient" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i></div>
+
+  <header class="top wrap">
+    <div class="bar glass">
       <a class="brand" href="./">weare</a>
       <nav class="links" aria-label="Site">
-        <a href="#how">How it works</a>
+        <a href="#how">How</a>
         <a href="#privacy">Privacy</a>
-        <a href="privacy.html">Policy</a>
+        <a class="pill" href="mailto:sarimniaziii@gmail.com?subject=Weare%20AI%20early%20access">Early access</a>
       </nav>
     </div>
   </header>
 
   <main>
     <div class="hero wrap">
-      <div class="orb" aria-hidden="true"></div>
-      <p class="kicker">Personal AI memory</p>
-      <h1>Your day, remembered.</h1>
-      <p class="lede">Weare listens through your day, keeps what matters, the people, ideas and promises, and answers when you ask.</p>
+      <div class="orb" role="img" aria-label="The Weare aura"></div>
+      <h1>Your day,<br>remembered.</h1>
       <div class="cta">
-        <a class="btn primary" href="mailto:sarimniaziii@gmail.com?subject=Weare%20AI%20early%20access">Get early access</a>
-        <a class="btn" href="#how">See how it works</a>
+        <a class="btn primary" href="mailto:sarimniaziii@gmail.com?subject=Weare%20AI%20early%20access"><span class="dot"></span>Get early access</a>
+        <a class="btn ghost" href="#how">See how</a>
       </div>
-      <p class="note">Early access · Android first · English and Roman Urdu</p>
     </div>
 
     <section id="how">
       <div class="wrap">
-        <h2>How it works</h2>
-        <p class="sub">Capture a moment, and Weare turns it into something you can find, tick off, or ask about later.</p>
-        <div class="grid">
-          <div class="card"><span class="tag">Capture</span><h3>Talk like you normally do</h3><p>Record a meeting, a lecture or a passing thought. Mixed Urdu and English is fine.</p></div>
-          <div class="card"><span class="tag">Today</span><h3>Your day, sorted</h3><p>Each moment becomes a short summary with tasks, ideas, and who said what.</p></div>
-          <div class="card"><span class="tag">Ask</span><h3>Ask your memory</h3><p>“What did Shehzad suggest?” You get an answer that shows the moment it came from.</p></div>
-          <div class="card"><span class="tag">Agents</span><h3>Works with your AI tools</h3><p>Connect Claude Code or Codex so they can read your notes and ideas while they build.</p></div>
+        <h2>Talk. It remembers.</h2>
+        <div class="tiles">
+          <div class="tile glass fire"><span class="k">Capture</span><h3>Just talk.<br>Urdu, English, both.</h3></div>
+          <div class="tile glass"><span class="k">Today</span><h3>Your day, sorted into tasks, ideas and people.</h3></div>
+          <div class="tile glass"><span class="k">Ask</span><h3>“What did Shehzad suggest?”</h3></div>
+          <div class="tile glass"><span class="k">Agents</span><h3>Plugs into Claude Code and Codex.</h3></div>
         </div>
       </div>
     </section>
 
-    <section aria-labelledby="example">
+    <section aria-label="Example">
       <div class="wrap">
-        <h2 id="example">What a moment looks like</h2>
-        <p class="sub">An example of how a conversation shows up in Today.</p>
-        <div class="moment">
-          <div class="time">6:39 PM · PRODUCT</div>
-          <p class="sum">Shehzad suggested adding Urdu summaries; Usman wants both dark and light modes.</p>
-          <div class="row"><span class="k">IDEA</span><b>Add Urdu summaries</b></div>
-          <div class="row"><span class="k">PERSON</span><b>Shehzad</b><span>Suggested Urdu summaries</span></div>
-          <div class="row"><span class="k">PERSON</span><b>Usman</b><span>Wants dark and light modes</span></div>
+        <div class="moment glass strong">
+          <div class="time">6:39 PM</div>
+          <p class="sum">Shehzad suggested Urdu summaries; Usman wants dark and light modes.</p>
+          <div class="person"><span class="avatar">S</span><b>Shehzad</b><span>Urdu summaries</span></div>
+          <div class="person"><span class="avatar">U</span><b>Usman</b><span>Dark and light modes</span></div>
         </div>
       </div>
     </section>
 
     <section id="privacy">
       <div class="wrap">
-        <h2>Private by design</h2>
-        <p class="sub">An app that listens has to earn your trust. Here's what we promise.</p>
-        <ul class="promise">
-          <li>Audio is deleted once it has been turned into text. Weare keeps words, not recordings.</li>
-          <li>Your memories are yours alone. Each account can only ever read its own data.</li>
-          <li>You choose when Weare listens: a session, hold to talk, or always on.</li>
-          <li>We don't sell your data or show ads.</li>
-        </ul>
-        <p class="note" style="text-align:left">The details, including which services process your data, are in our <a href="privacy.html">Privacy Policy</a>.</p>
+        <h2>Private by design.</h2>
+        <div class="promise">
+          <div class="glass">Audio deleted after use</div>
+          <div class="glass">Only you see your memories</div>
+          <div class="glass">You choose when it listens</div>
+          <div class="glass">No ads. Never sold.</div>
+        </div>
       </div>
     </section>
   </main>
@@ -79,7 +76,7 @@
   <footer>
     <div class="wrap">
       <span>© 2026 Weare AI</span>
-      <span><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a> · <a href="mailto:sarimniaziii@gmail.com">Contact</a></span>
+      <span><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="mailto:sarimniaziii@gmail.com">Contact</a></span>
     </div>
   </footer>
 </body>

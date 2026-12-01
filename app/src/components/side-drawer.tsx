@@ -83,22 +83,22 @@ export function MenuGlyph() {
 export const drawerStyles = StyleSheet.create({
   muted: { color: W.muted, fontSize: 12 },
   empty: { color: W.muted, fontSize: 13, paddingHorizontal: 10 },
-  error: { color: '#E5484D', fontSize: 13, paddingHorizontal: 10 },
+  error: { color: W.danger, fontSize: 13, paddingHorizontal: 10 },
   list: { paddingBottom: 24 },
 });
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
-  backdrop: { backgroundColor: 'rgba(0,0,0,0.55)' },
+  backdrop: { backgroundColor: 'rgba(28,21,16,0.28)' },
   panel: {
     position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: W.surface,
     borderRightWidth: 1, borderRightColor: W.line, paddingHorizontal: 12,
   },
-  brand: { color: W.text, fontSize: 20, fontWeight: '300', letterSpacing: 2, paddingHorizontal: 8, paddingTop: 16, paddingBottom: 18 },
+  brand: { color: W.text, fontSize: 22, fontWeight: '300', letterSpacing: 4, paddingHorizontal: 8, paddingTop: 16, paddingBottom: 18 },
   label: { color: W.muted, fontSize: 12, paddingHorizontal: 10, marginTop: 20, marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 10 },
-  rowActive: { backgroundColor: W.line },
+  rowActive: { backgroundColor: W.glow },
   rowLabel: { flex: 1, color: W.text, fontSize: 14 },
   bar: { height: 1.8, borderRadius: 1, backgroundColor: W.text },
 });

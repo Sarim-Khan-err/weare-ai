@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AuraOrb } from '@/components/aura-orb';
+import { DotNumber } from '@/components/dot-number';
+import { Glass, GlassScreen } from '@/components/glass';
+import { emberGlow, W } from '@/constants/weare';
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
 import { processSegment, uploadSegment } from '@/lib/segments';
 import { useElapsed } from '@/lib/use-elapsed';
 import { useRecorder } from '@/lib/use-recorder';
-import { W } from '@/constants/weare';
 
-export default function Home() {
+export default function Capture() {
   const { mode } = useCaptureMode();
   const [lastSaved, setLastSaved] = useState<string | null>(null);
   const rec = useRecorder((uri, start, end) => {
@@ -30,57 +33,107 @@ export default function Home() {
   const elapsed = useElapsed(rec.startedAt);
   const info = CAPTURE_MODES.find((m) => m.id === mode)!;
 
-  const label =
+  const unavailable = mode === 'always_on';
+  const live = rec.isRecording;
+  const toggle = () => (live ? rec.stop() : rec.start());
+  // Session: tap to start/stop. Hold to talk: press and hold.
+  const press =
     mode === 'push_to_talk'
-      ? rec.isRecording ? 'Listening' : 'Hold to talk'
-      : mode === 'always_on'
-        ? 'Background service · coming next'
-        : rec.isRecording ? 'Tap to stop' : 'Tap to start';
+      ? { onPressIn: rec.start, onPressOut: rec.stop }
+      : { onPress: toggle };
+
+  const buttonLabel = unavailable
+    ? 'Always on · coming soon'
+    : mode === 'push_to_talk'
+      ? live ? 'Listening… release to save' : 'Hold to talk'
+      : live ? 'Stop & save' : 'Start listening';
 
   return (
+    <GlassScreen light="center">
     <SafeAreaView style={s.root}>
       <View style={s.header}>
         <Text style={s.brand}>weare</Text>
-        <Text style={s.mode}>{info.title.toUpperCase()}</Text>
+        <Glass radius={999} style={s.modePill}>
+          <View style={[s.modeDot, live && s.modeDotLive]} />
+          <Text style={s.modeText}>{info.title}</Text>
+        </Glass>
       </View>
 
       <View style={s.center}>
-        <Pressable
-          disabled={mode === 'always_on'}
-          onPress={mode === 'manual' ? () => (rec.isRecording ? rec.stop() : rec.start()) : undefined}
-          onPressIn={mode === 'push_to_talk' ? rec.start : undefined}
-          onPressOut={mode === 'push_to_talk' ? rec.stop : undefined}
-          style={[s.orb, rec.isRecording && s.orbOn, mode === 'always_on' && s.orbDim]}>
-          <View style={[s.core, rec.isRecording && s.coreOn]} />
+        <Pressable disabled={unavailable} {...press} accessibilityLabel={buttonLabel} style={unavailable && s.dim}>
+          <AuraOrb size={280} active={live} />
         </Pressable>
-        <Text style={s.label}>{label}</Text>
-        <Text style={s.timer}>{rec.isRecording ? elapsed : ' '}</Text>
-        {rec.error && <Text style={s.error}>{rec.error}</Text>}
-        {lastSaved && !rec.isRecording && <Text style={s.sub}>{lastSaved}</Text>}
+
+        <View style={s.readout}>
+          {live && (
+            <>
+              <DotNumber value={elapsed || '00:00'} dot={5} />
+              <Ruler />
+            </>
+          )}
+        </View>
       </View>
 
-      <Text style={s.footer}>{info.hint}</Text>
+      <View style={s.bottom}>
+        {rec.error && <Text style={s.error}>{rec.error}</Text>}
+        {lastSaved && !live && (
+          <Glass radius={999} style={s.toast}>
+            <Text style={s.toastText}>{lastSaved}</Text>
+          </Glass>
+        )}
+        <Pressable
+          disabled={unavailable}
+          {...press}
+          style={({ pressed }) => [s.action, live && [s.actionLive, emberGlow], unavailable && s.dim, pressed && s.pressed]}>
+          {live && <View style={s.liveDot} />}
+          <Text style={s.actionText}>{buttonLabel}</Text>
+        </Pressable>
+      </View>
     </SafeAreaView>
+    </GlassScreen>
+  );
+}
+
+/** Fine tick ruler under the timer (brand signature from the references). */
+function Ruler() {
+  return (
+    <View style={s.ruler}>
+      {Array.from({ length: 33 }, (_, i) => (
+        <View key={i} style={[s.tick, i % 4 === 0 && s.tickTall, i === 16 && s.tickNow]} />
+      ))}
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: W.bg, paddingHorizontal: 24 },
+  root: { flex: 1, paddingHorizontal: 24 },
+  dim: { opacity: 0.45 },
+  pressed: { opacity: 0.85 },
+
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12 },
-  brand: { color: W.text, fontSize: 20, fontWeight: '300', letterSpacing: 2 },
-  mode: { color: W.accent, fontFamily: W.mono, fontSize: 11, letterSpacing: 2 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
-  orb: {
-    width: 180, height: 180, borderRadius: 90, borderWidth: 1, borderColor: W.line,
-    alignItems: 'center', justifyContent: 'center',
+  brand: { color: W.text, fontSize: 22, fontWeight: '300', letterSpacing: 4 },
+  modePill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 14 },
+  modeDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: W.muted },
+  modeDotLive: { backgroundColor: W.flame },
+  modeText: { color: W.text, fontSize: 13 },
+
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  readout: { minHeight: 64, alignItems: 'center', justifyContent: 'center', gap: 14 },
+
+  ruler: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 16 },
+  tick: { width: 1.5, height: 7, borderRadius: 1, backgroundColor: W.line },
+  tickTall: { height: 11, backgroundColor: W.muted, opacity: 0.5 },
+  tickNow: { height: 16, width: 2, backgroundColor: W.accent, opacity: 1 },
+
+  bottom: { gap: 14, paddingBottom: 104, alignItems: 'center' },
+  action: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    alignSelf: 'stretch', backgroundColor: W.text, borderRadius: 999, paddingVertical: 18,
   },
-  orbOn: { borderColor: W.accent },
-  orbDim: { opacity: 0.4 },
-  core: { width: 14, height: 14, borderRadius: 7, backgroundColor: W.muted },
-  coreOn: { width: 22, height: 22, borderRadius: 11, backgroundColor: W.accent },
-  label: { color: W.text, fontSize: 15, fontWeight: '300', marginTop: 8 },
-  timer: { color: W.muted, fontFamily: W.mono, fontSize: 13 },
-  sub: { color: W.muted, fontSize: 12 },
-  error: { color: '#E5484D', fontSize: 13, textAlign: 'center' },
-  footer: { color: W.muted, fontSize: 12, textAlign: 'center', paddingBottom: 110 },
+  actionLive: { backgroundColor: W.accent },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: W.onAccent },
+  actionText: { color: W.onAccent, fontSize: 16, fontWeight: '500' },
+  toast: { paddingVertical: 9, paddingHorizontal: 16 },
+  toastText: { color: W.text, fontSize: 13 },
+  error: { color: W.danger, fontSize: 13, textAlign: 'center' },
 });
