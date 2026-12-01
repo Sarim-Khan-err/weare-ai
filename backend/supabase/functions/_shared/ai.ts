@@ -105,7 +105,7 @@ export async function transcribe(audio: Blob, filename: string): Promise<string>
 const NON_LATIN = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 export const hasNonLatinScript = (s: string) => NON_LATIN.test(s);
 
-async function toLatinScript(text: string): Promise<string> {
+export async function toLatinScript(text: string): Promise<string> {
   try {
     const out = await generate({
       temperature: 0,

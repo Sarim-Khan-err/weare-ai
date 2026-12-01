@@ -1,11 +1,12 @@
 // Supabase Edge Function: backfill-embeddings
 // POST {} with the user's auth header. Fills in missing search vectors for the caller's
-// moments and memories (left empty when Gemini was busy during processing), a small batch
-// per call. The app calls it in the background on start; returns { segments, memories, remaining }.
+// moments and memories (left empty when Gemini was busy during processing), and rewrites
+// transcripts saved in Urdu script as English / Roman Urdu, a small batch
+// per call. The app calls it in the background on start; returns { converted, segments, memories, remaining }.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { cors, embed, json } from '../_shared/ai.ts';
+import { cors, embed, hasNonLatinScript, json, toLatinScript } from '../_shared/ai.ts';
 
 const BATCH = 20;
 
@@ -21,6 +22,25 @@ Deno.serve(async (req) => {
     const { data: userData, error: userErr } = await db.auth.getUser(authHeader.replace('Bearer ', ''));
     if (userErr || !userData.user) return json({ error: 'Unauthorized' }, 401);
 
+    // 1. Transcripts saved in Urdu script (before the Latin-script rule) -> English / Roman Urdu.
+    //    Their search vector is cleared so step 2 re-embeds the readable text.
+    const { data: urdu, error: urduErr } = await db
+      .from('segments')
+      .select('id, transcript')
+      .filter('transcript', 'match', '[؀-ۿ]')
+      .limit(5);
+    if (urduErr) throw new Error(urduErr.message);
+    let converted = 0;
+    for (const s of urdu ?? []) {
+      const latin = await toLatinScript(s.transcript as string);
+      if (latin !== s.transcript && !hasNonLatinScript(latin)) {
+        const { error } = await db.from('segments').update({ transcript: latin, embedding: null }).eq('id', s.id);
+        if (error) throw new Error(error.message);
+        converted++;
+      }
+    }
+
+    // 2. Missing search vectors.
     const [{ data: segs, error: segErr }, { data: mems, error: memErr }] = await Promise.all([
       db.from('segments').select('id, transcript').eq('status', 'extracted').is('embedding', null)
         .not('transcript', 'is', null).neq('transcript', '').limit(BATCH),
@@ -35,7 +55,7 @@ Deno.serve(async (req) => {
       ...segRows.map((s) => s.transcript as string),
       ...memRows.map((m) => `${m.title}. ${m.details ?? ''}`),
     ];
-    if (!texts.length) return json({ segments: 0, memories: 0, remaining: false });
+    if (!texts.length) return json({ converted, segments: 0, memories: 0, remaining: false });
 
     const vectors = await embed(texts); // patient mode: this runs in the background
     if (vectors.length !== texts.length) throw new Error('Embedding count mismatch');
@@ -49,9 +69,10 @@ Deno.serve(async (req) => {
     if (failed?.error) throw new Error(failed.error.message);
 
     return json({
+      converted,
       segments: segRows.length,
       memories: memRows.length,
-      remaining: segRows.length === BATCH || memRows.length === BATCH,
+      remaining: converted === 5 || segRows.length === BATCH || memRows.length === BATCH,
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
