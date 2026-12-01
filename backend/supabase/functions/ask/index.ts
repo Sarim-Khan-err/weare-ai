@@ -2,11 +2,21 @@
 // POST { question, chat_id?: string, timezone?: string } with the user's auth header.
 // Answers from the caller's own memories only, citing the moments it used.
 // Every exchange is saved to chats/chat_messages; omit chat_id to start a new chat.
-// Returns { answer, sources, chat_id }.
+// Replies with an NDJSON stream (see NDJSON_HEADERS below); errors before streaming are JSON { error }.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { cors, embed, generate, json } from '../_shared/ai.ts';
+import { cors, embed, generateStream, json } from '../_shared/ai.ts';
+
+// Streamed reply: one JSON object per line.
+//   {type:'delta', text}                          as the answer is written
+//   {type:'done', answer, sources, chat_id}       once saved
+//   {type:'error', message}                       if generation fails mid-way
+const NDJSON_HEADERS = { ...cors, 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-cache' };
+
+function ndjsonOnce(events: unknown[]) {
+  return new Response(events.map((e) => JSON.stringify(e)).join('\n') + '\n', { headers: NDJSON_HEADERS });
+}
 
 type Turn = { role: 'user' | 'assistant'; content: string };
 type Moment = {
@@ -73,7 +83,7 @@ Deno.serve(async (req) => {
     for (const r of recent ?? []) ids.add(r.id);
 
     // Save the exchange to the chat (creating it on the first question) and reply.
-    const reply = async (answer: string, sources: unknown[]) => {
+    const save = async (answer: string, sources: unknown[]): Promise<string> => {
       if (!chatId) {
         const title = question.length > 60 ? `${question.slice(0, 57).trimEnd()}…` : question;
         const { data: chat, error: chatErr } = await db
@@ -90,11 +100,15 @@ Deno.serve(async (req) => {
       ]);
       if (msgErr) throw new Error(`Could not save messages: ${msgErr.message}`);
       await db.from('chats').update({ updated_at: new Date().toISOString() }).eq('id', chatId);
-      return json({ answer, sources, chat_id: chatId });
+      return chatId!;
     };
 
     if (!ids.size) {
-      return await reply("I don't have any memories yet. Capture a moment first, then ask me about it.", []);
+      const answer = "I don't have any memories yet. Capture a moment first, then ask me about it.";
+      return ndjsonOnce([
+        { type: 'delta', text: answer },
+        { type: 'done', answer, sources: [], chat_id: await save(answer, []) },
+      ]);
     }
 
     // 2. Load those moments with their extracted memories.
@@ -123,8 +137,8 @@ Deno.serve(async (req) => {
 
     const convo = history.map((t) => `${t.role === 'user' ? 'User' : 'Weare'}: ${t.content}`).join('\n');
 
-    // 3. Answer strictly from the memories.
-    const answer = await generate({
+    // 3. Answer strictly from the memories, streamed to the client as it is written.
+    const chunks = generateStream({
       temperature: 0.3,
       system: `You are Weare, the user's personal memory. You only know what is in their captured moments below.
 Rules:
@@ -138,12 +152,35 @@ Rules:
       prompt: `${convo ? `Conversation so far:\n${convo}\n\n` : ''}Moments:\n${context}\n\nUser asks: ${question}`,
     });
 
-    const cited = new Set([...answer.matchAll(/\[M(\d+)\]/g)].map((m) => Number(m[1]) - 1));
-    const sources = moments
-      .map((m, i) => ({ ref: `M${i + 1}`, segment_id: m.id, happened_at: m.started_at, summary: m.summary }))
-      .filter((_, i) => cited.has(i));
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (event: unknown) => controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'));
+        try {
+          let answer = '';
+          for await (const text of chunks) {
+            answer += text;
+            send({ type: 'delta', text });
+          }
+          // Some models cite as 【M2】; store the canonical [M2] form.
+          answer = answer.replace(/【\s*(M\d+)\s*】/g, '[$1]').trim();
+          if (!answer) throw new Error('No answer was generated');
 
-    return await reply(answer.trim(), sources);
+          const cited = new Set([...answer.matchAll(/\[M(\d+)\]/g)].map((m) => Number(m[1]) - 1));
+          const sources = moments
+            .map((m, i) => ({ ref: `M${i + 1}`, segment_id: m.id, happened_at: m.started_at, summary: m.summary }))
+            .filter((_, i) => cited.has(i));
+          send({ type: 'done', answer, sources, chat_id: await save(answer, sources) });
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          console.error('ask stream', message);
+          send({ type: 'error', message });
+        } finally {
+          controller.close();
+        }
+      },
+    });
+    return new Response(stream, { headers: NDJSON_HEADERS });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error('ask', message);

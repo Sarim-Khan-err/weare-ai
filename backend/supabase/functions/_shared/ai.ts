@@ -118,6 +118,77 @@ export async function generate(opts: GenerateOptions): Promise<string> {
   }
 }
 
+/**
+ * Stream generated text as chunks. Gemini first; if it fails before sending anything
+ * (overload, quota), fall back to a Groq stream. A failure mid-stream is thrown.
+ */
+export async function* generateStream(opts: GenerateOptions): AsyncGenerator<string> {
+  let res: Response;
+  try {
+    res = await fetchRetry(
+      `${GEMINI}/${GEMINI_MODEL}:streamGenerateContent?alt=sse`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...geminiAuth() },
+        body: JSON.stringify({
+          ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
+          contents: [{ parts: [{ text: opts.prompt }] }],
+          generationConfig: { temperature: opts.temperature ?? 0.2 },
+        }),
+      },
+      2,
+    );
+    if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
+  } catch (e) {
+    console.warn('gemini stream failed, falling back to groq:', e instanceof Error ? e.message : e);
+    yield* groqStream(opts);
+    return;
+  }
+  for await (const data of sseData(res)) {
+    const text = JSON.parse(data).candidates?.[0]?.content?.parts?.[0]?.text;
+    if (typeof text === 'string' && text) yield text;
+  }
+}
+
+async function* groqStream({ prompt, system, temperature = 0.2 }: GenerateOptions): AsyncGenerator<string> {
+  const model = await pickGroqModel();
+  const res = await fetchRetry(`${GROQ}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...groqAuth() },
+    body: JSON.stringify({
+      model,
+      temperature,
+      stream: true,
+      messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: prompt }],
+    }),
+  });
+  if (!res.ok) throw new Error(`Groq ${model} ${res.status}: ${await res.text()}`);
+  for await (const data of sseData(res)) {
+    if (data === '[DONE]') return;
+    const text = JSON.parse(data).choices?.[0]?.delta?.content;
+    if (typeof text === 'string' && text) yield text;
+  }
+}
+
+/** Yields the payload of each `data:` line of a server-sent-events response. */
+async function* sseData(res: Response): AsyncGenerator<string> {
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let nl: number;
+    while ((nl = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (line.startsWith('data:')) yield line.slice(5).trim();
+    }
+  }
+  const last = buffer.trim();
+  if (last.startsWith('data:')) yield last.slice(5).trim();
+}
+
 async function generateGemini({ prompt, system, schema, temperature = 0.2 }: GenerateOptions): Promise<string> {
   const res = await fetchRetry(
     `${GEMINI}/${GEMINI_MODEL}:generateContent`,

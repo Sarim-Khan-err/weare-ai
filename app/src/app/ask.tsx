@@ -113,17 +113,21 @@ export default function Ask() {
   async function send(text: string) {
     const question = text.trim();
     if (!question || busy) return;
-    setTurns((t) => [...t, { role: 'user', content: question }]);
+    // The last turn is the streaming answer; replace it as text arrives.
+    const setAnswer = (turn: ChatTurn) => setTurns((t) => [...t.slice(0, -1), turn]);
+    setTurns((t) => [...t, { role: 'user', content: question }, { role: 'assistant', content: '', streaming: true }]);
     setInput('');
     setBusy(true);
     try {
-      const { answer, sources, chatId: savedId } = await askMemory(question, chatId);
+      const { answer, sources, chatId: savedId } = await askMemory(question, chatId, (soFar) =>
+        setAnswer({ role: 'assistant', content: soFar, streaming: true }),
+      );
       if (!chatId) setChatTitle(question.length > 60 ? `${question.slice(0, 57).trimEnd()}…` : question);
       setChatId(savedId);
-      setTurns((t) => [...t, { role: 'assistant', content: answer, sources }]);
+      setAnswer({ role: 'assistant', content: answer, sources });
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Something went wrong.';
-      setTurns((t) => [...t, { role: 'assistant', content: `I couldn’t answer that right now. ${msg}` }]);
+      setAnswer({ role: 'assistant', content: `I couldn’t answer that right now. ${msg}` });
     } finally {
       setBusy(false);
     }
@@ -171,15 +175,14 @@ export default function Ask() {
                   <View key={i} style={s.userBubble}>
                     <Text style={s.userText}>{t.content}</Text>
                   </View>
+                ) : t.streaming && !t.content ? (
+                  <View key={i} style={s.thinking}>
+                    <ActivityIndicator size="small" color={W.accent} />
+                    <Text style={s.thinkingText}>Remembering…</Text>
+                  </View>
                 ) : (
                   <Answer key={i} turn={t} />
                 ),
-              )}
-              {busy && (
-                <View style={s.thinking}>
-                  <ActivityIndicator size="small" color={W.accent} />
-                  <Text style={s.thinkingText}>Remembering…</Text>
-                </View>
               )}
             </View>
           </ScrollView>
@@ -255,13 +258,16 @@ export default function Ask() {
 function Answer({ turn }: { turn: ChatTurn }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    await Clipboard.setStringAsync(turn.content.replace(/\s*\[M\d+\]/g, ''));
+    await Clipboard.setStringAsync(turn.content.replace(/\s*[[【]\s*M\d+\s*[\]】]/g, ''));
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
   return (
     <View style={s.answer}>
-      <Text style={s.answerText}>{renderCitations(turn.content)}</Text>
+      <Text style={s.answerText}>
+        {renderCitations(turn.content)}
+        {turn.streaming ? <Text style={s.caret}> ▍</Text> : null}
+      </Text>
       {turn.sources && turn.sources.length > 0 && (
         <View style={s.sources}>
           {turn.sources.map((src) => (
@@ -278,11 +284,11 @@ function Answer({ turn }: { turn: ChatTurn }) {
           ))}
         </View>
       )}
-      <View style={s.actions}>
+      {!turn.streaming && <View style={s.actions}>
         <Pressable onPress={copy} hitSlop={8} accessibilityLabel="Copy answer" style={({ pressed }) => [s.action, pressed && s.pressed]}>
           <Text style={s.actionText}>{copied ? '✓ Copied' : 'Copy'}</Text>
         </Pressable>
-      </View>
+      </View>}
     </View>
   );
 }
@@ -411,13 +417,15 @@ function MicGlyph() {
 
 /** Show [M1]-style citations as small accent markers inside the answer. */
 function renderCitations(text: string) {
-  return text.split(/(\[M\d+\])/g).map((part, i) =>
-    /^\[M\d+\]$/.test(part) ? (
-      <Text key={i} style={s.cite}>{` ${part.slice(1, -1)}`}</Text>
+  // Accept [M2] and 【M2】: the streamed text arrives before the server normalises it.
+  return text.split(/([[【]\s*M\d+\s*[\]】])/g).map((part, i) => {
+    const ref = part.match(/^[[【]\s*(M\d+)\s*[\]】]$/);
+    return ref ? (
+      <Text key={i} style={s.cite}>{` ${ref[1]}`}</Text>
     ) : (
       part
-    ),
-  );
+    );
+  });
 }
 
 const s = StyleSheet.create({
@@ -455,6 +463,7 @@ const s = StyleSheet.create({
   answer: { marginBottom: 24, gap: 12 },
   answerText: { color: W.text, fontSize: 16, lineHeight: 25, fontWeight: '300' },
   cite: { color: W.accent, fontFamily: W.mono, fontSize: 11 },
+  caret: { color: W.accent },
   sources: { gap: 8, borderLeftWidth: 1, borderLeftColor: W.line, paddingLeft: 12 },
   source: { flexDirection: 'row', gap: 10 },
   sourceRef: { color: W.accent, fontFamily: W.mono, fontSize: 11, width: 22, paddingTop: 2 },

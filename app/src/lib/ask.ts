@@ -1,3 +1,4 @@
+import { fetch as streamingFetch } from 'expo/fetch';
 import { Platform } from 'react-native';
 
 import { AUDIO_FORMAT } from '@/lib/segments';
@@ -20,23 +21,80 @@ export async function transcribeQuestion(uri: string): Promise<string> {
 }
 
 export type Source = { ref: string; segment_id: string; happened_at: string; summary: string | null };
-export type ChatTurn = { role: 'user' | 'assistant'; content: string; sources?: Source[] };
+export type ChatTurn = { role: 'user' | 'assistant'; content: string; sources?: Source[]; streaming?: boolean };
 export type ChatSummary = { id: string; title: string; updated_at: string };
 
+type StreamEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'done'; answer: string; sources: Source[]; chat_id: string }
+  | { type: 'error'; message: string };
+
 /**
- * Ask Weare a question about your own memories. The server saves both turns:
+ * Ask Weare a question about your own memories, streaming the answer as it is written.
+ * `onText` gets the answer-so-far after each chunk. The server saves both turns:
  * pass `chatId` to continue a chat, or null to start a new one (its id is returned).
+ *
+ * Uses expo/fetch because React Native's built-in fetch cannot read a streamed body.
  */
 export async function askMemory(
   question: string,
   chatId: string | null,
+  onText: (answerSoFar: string) => void,
 ): Promise<{ answer: string; sources: Source[]; chatId: string }> {
-  const { data, error } = await supabase.functions.invoke('ask', {
-    body: { question, chat_id: chatId, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+  const { data: auth } = await supabase.auth.getSession();
+  const token = auth.session?.access_token;
+  if (!token) throw new Error('Please sign in again.');
+
+  const res = await streamingFetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/ask`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      apikey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '',
+    },
+    body: JSON.stringify({ question, chat_id: chatId, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
-  return { answer: data.answer, sources: data.sources ?? [], chatId: data.chat_id };
+  if (!res.ok || !res.body) {
+    const body = await res.text().catch(() => '');
+    let message = `Request failed (${res.status})`;
+    try {
+      message = JSON.parse(body).error ?? message;
+    } catch {}
+    throw new Error(message);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let soFar = '';
+  const handle = (line: string) => {
+    if (!line.trim()) return null;
+    const event = JSON.parse(line) as StreamEvent;
+    if (event.type === 'delta') {
+      soFar += event.text;
+      onText(soFar);
+    } else if (event.type === 'error') {
+      throw new Error(event.message);
+    } else if (event.type === 'done') {
+      return { answer: event.answer, sources: event.sources ?? [], chatId: event.chat_id };
+    }
+    return null;
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buffer.indexOf('\n')) >= 0) {
+      const result = handle(buffer.slice(0, nl));
+      buffer = buffer.slice(nl + 1);
+      if (result) return result;
+    }
+  }
+  const result = handle(buffer);
+  if (result) return result;
+  throw new Error('The answer was cut off. Please try again.');
 }
 
 /** Past chats, most recently used first. */
