@@ -25,7 +25,7 @@ Warm, soft, light, calm. **Mostly warm white**, lit from within by **fire**: glo
 
 ## Signature elements
 
-- **Aura orb** — a frosted glass sphere holding slow, fluid fire (ember, amber, flame, deep red, peach light), with a milky veil, bright white rim, top-left highlight and an ember glow around it. The fire always drifts; while recording it swirls faster, breathes and glows brighter. Used for the app icon, splash and site hero.
+- **Aura orb** — a frosted glass sphere holding slow, fluid fire (ember, amber, flame, deep red, peach light), with a milky veil, soft edge (no outline), top-left highlight and an ember glow around it. The fire always drifts; while recording it swirls faster, breathes and glows brighter. Used for the app icon, splash and site hero.
 - **Pills & soft cards** — everything rounded: pill buttons and chips, cards with 24px+ radius, hairline borders, very soft warm shadows.
 - **Dot-matrix numbers** — big stats and timers in dot digits (like "16.2", "25").
 - **Glow on focus** — active inputs get a warm orange halo (Tactile search).

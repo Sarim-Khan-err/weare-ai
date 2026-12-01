@@ -101,14 +101,14 @@ export function AuraOrb({ size = 200, active = false, style }: { size?: number; 
           </Svg>
         </Animated.View>
 
-        {/* Frosted glass over the fire: milky veil, bright rim, specular highlight */}
+        {/* Frosted glass over the fire: milky veil, soft edge, specular highlight */}
         <Svg width={d} height={d} style={{ position: 'absolute' }}>
           <Defs>
             <RadialGradient id={`${uid}-veil`} cx="50%" cy="50%" r="50%">
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.08" />
               <Stop offset="0.78" stopColor="#FFFFFF" stopOpacity="0.14" />
-              <Stop offset="0.94" stopColor="#FFFFFF" stopOpacity="0.45" />
-              <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0.85" />
+              <Stop offset="0.94" stopColor="#FFFFFF" stopOpacity="0.22" />
+              <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0.35" />
             </RadialGradient>
             <RadialGradient id={`${uid}-spec`} cx="50%" cy="50%" r="50%">
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.75" />
@@ -117,7 +117,6 @@ export function AuraOrb({ size = 200, active = false, style }: { size?: number; 
           </Defs>
           <Circle cx={s} cy={s} r={s} fill={`url(#${uid}-veil)`} />
           <Ellipse cx={s * 0.68} cy={s * 0.42} rx={s * 0.42} ry={s * 0.2} fill={`url(#${uid}-spec)`} />
-          <Circle cx={s} cy={s} r={s - 0.75} fill="none" stroke="#FFFFFF" strokeOpacity={0.9} strokeWidth={1.5} />
         </Svg>
       </Animated.View>
     </View>
