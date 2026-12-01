@@ -7,7 +7,7 @@ import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/c
 import { DotNumber } from '@/components/dot-number';
 import { FireGlow } from '@/components/fire-glow';
 import { Glass, GlassScreen } from '@/components/glass';
-import { W } from '@/constants/weare';
+import { tabBarSpace, W } from '@/constants/weare';
 import { dayLabel } from '@/lib/dates';
 import { generateDigest, loadDigest } from '@/lib/digest';
 import { mergePeople } from '@/lib/names';
@@ -105,7 +105,7 @@ export default function Today() {
 
   return (
     <GlassScreen light="top">
-    <SafeAreaView style={s.root}>
+    <SafeAreaView style={s.root} edges={['top']}>
       <View style={s.header}>
         <Pressable onPress={openDrawer} hitSlop={10} accessibilityLabel="Previous days" style={s.iconBtn}>
           <MenuGlyph />
@@ -244,13 +244,15 @@ function DaySummary({
 
   if (!summary) {
     return (
-      <Glass strong style={s.summaryCard}>
-        <FireGlow />
-        {failed && <Text style={s.error}>{failed}</Text>}
-        <Pressable onPress={write} disabled={writing} style={({ pressed }) => [s.summaryButton, pressed && s.pressed]}>
-          <Text style={s.summaryButtonText}>Summarize</Text>
+      <View style={s.summaryAsk}>
+        <Pressable onPress={write} disabled={writing} accessibilityLabel="Summarize my day" style={({ pressed }) => pressed && s.pressed}>
+          <Glass radius={999} style={s.summaryPill}>
+            <Text style={s.spark}>✦</Text>
+            <Text style={s.summaryPillText}>Summarize my day</Text>
+          </Glass>
         </Pressable>
-      </Glass>
+        {failed && <Text style={s.error}>{failed}</Text>}
+      </View>
     );
   }
 
@@ -266,6 +268,12 @@ function DaySummary({
       {failed && <Text style={s.error}>{failed}</Text>}
     </Glass>
   );
+}
+
+/** "2:37 PM" — Android's default locale formatting gives a 24h "02:37" with no AM/PM. */
+function clockTime(d: Date) {
+  const h = d.getHours();
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
 function Stat({ value, label }: { value: number; label: string }) {
@@ -286,7 +294,7 @@ function Moment({
   onRetry: () => void;
   onToggle: (memoryId: string, done: boolean) => void;
 }) {
-  const time = new Date(seg.started_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const time = clockTime(new Date(seg.started_at));
   const by = (k: Memory['kind']) => seg.memories.filter((m) => m.kind === k);
   const todos = [...by('task'), ...by('event')];
   const ideas = by('idea');
@@ -365,7 +373,7 @@ const s = StyleSheet.create({
   root: { flex: 1 },
   header: { flexDirection: 'row', paddingHorizontal: 12, paddingTop: 6 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  scroll: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 120, alignItems: 'center' },
+  scroll: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: tabBarSpace + 24, alignItems: 'center' },
   column: { width: '100%', maxWidth: 620 },
 
   date: { color: W.accent, fontFamily: W.mono, fontSize: 11, letterSpacing: 2 },
@@ -415,8 +423,10 @@ const s = StyleSheet.create({
   summaryAction: { color: W.muted, fontSize: 13 },
   summaryUpdate: { alignSelf: 'flex-start' },
   summaryText: { color: W.text, fontSize: 18, lineHeight: 27, fontWeight: '300' },
-  summaryButton: { alignSelf: 'flex-start', backgroundColor: W.text, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 18 },
-  summaryButtonText: { color: W.onAccent, fontSize: 14, fontWeight: '500' },
+  summaryAsk: { marginBottom: 28, gap: 8 },
+  summaryPill: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 20 },
+  spark: { color: W.accent, fontSize: 16 },
+  summaryPillText: { color: W.text, fontSize: 15, fontWeight: '500' },
   pressed: { opacity: 0.6 },
   processing: { color: W.muted, fontSize: 14, fontStyle: 'italic' },
   error: { color: W.danger, fontSize: 14 },

@@ -5,7 +5,7 @@ type Finished = (uri: string, startedAt: Date, endedAt: Date) => void;
 
 /**
  * Foreground recording for Session and Hold-to-talk modes.
- * Always-on uses a native foreground service + VAD (next step), not this hook.
+ * Always-on has its own engine (lib/always-on.tsx).
  *
  * start() is async (permission + prepare). A ref tracks intent so that a
  * stop() arriving mid-start (quick release in hold-to-talk) is honoured

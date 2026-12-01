@@ -37,7 +37,13 @@
           "imageWidth": 76
         }
       ],
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Weare listens so it can remember your day.",
+          "enableBackgroundRecording": true
+        }
+      ],
       "expo-secure-store"
     ],
     "experiments": {

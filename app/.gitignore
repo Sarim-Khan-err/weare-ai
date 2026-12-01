@@ -42,3 +42,6 @@ example
 /ios
 /android
 .env
+
+# native build output of local Expo modules
+modules/*/android/build/

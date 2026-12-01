@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuraOrb } from '@/components/aura-orb';
 import { DotNumber } from '@/components/dot-number';
 import { Glass, GlassScreen } from '@/components/glass';
-import { emberGlow, W } from '@/constants/weare';
+import { emberGlow, tabBarSpace, W } from '@/constants/weare';
+import { useAlwaysOn } from '@/lib/always-on';
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
 import { processSegment, uploadSegment } from '@/lib/segments';
 import { useElapsed } from '@/lib/use-elapsed';
@@ -33,39 +35,53 @@ export default function Capture() {
   const elapsed = useElapsed(rec.startedAt);
   const info = CAPTURE_MODES.find((m) => m.id === mode)!;
 
-  const unavailable = mode === 'always_on';
-  const live = rec.isRecording;
-  const toggle = () => (live ? rec.stop() : rec.start());
+  const always = useAlwaysOn();
+  const isAlways = mode === 'always_on';
+  const unavailable = isAlways && Platform.OS === 'web'; // background listening needs the phone app
+  const live = isAlways ? always.on : rec.isRecording;
+  const toggle = isAlways
+    ? () => always.setOn(!always.on)
+    : () => (live ? rec.stop() : rec.start());
   // Session: tap to start/stop. Hold to talk: press and hold.
   const press =
-    mode === 'push_to_talk'
+    mode === 'push_to_talk' && !isAlways
       ? { onPressIn: rec.start, onPressOut: rec.stop }
       : { onPress: toggle };
 
   const buttonLabel = unavailable
-    ? 'Always on · coming soon'
-    : mode === 'push_to_talk'
+    ? 'Always on works in the phone app'
+    : isAlways
+      ? live ? 'Pause listening' : 'Turn on listening'
+      : mode === 'push_to_talk'
       ? live ? 'Listening… release to save' : 'Hold to talk'
       : live ? 'Stop & save' : 'Start listening';
 
   return (
     <GlassScreen light="center">
-    <SafeAreaView style={s.root}>
+    <SafeAreaView style={s.root} edges={['top']}>
       <View style={s.header}>
         <Text style={s.brand}>weare</Text>
-        <Glass radius={999} style={s.modePill}>
-          <View style={[s.modeDot, live && s.modeDotLive]} />
-          <Text style={s.modeText}>{info.title}</Text>
-        </Glass>
+        <Pressable onPress={() => router.navigate('/settings')} accessibilityLabel={`Listening mode: ${info.title}. Change`}>
+          <Glass radius={999} style={s.modePill}>
+            <View style={[s.modeDot, live && s.modeDotLive]} />
+            <Text style={s.modeText}>{info.title}</Text>
+          </Glass>
+        </Pressable>
       </View>
 
       <View style={s.center}>
         <Pressable disabled={unavailable} {...press} accessibilityLabel={buttonLabel} style={unavailable && s.dim}>
-          <AuraOrb size={280} active={live} />
+          <AuraOrb size={280} active={isAlways ? always.hearing : live} />
         </Pressable>
 
         <View style={s.readout}>
-          {live && (
+          {isAlways && always.running && (
+            <Text style={s.status}>
+              {always.hearing ? 'Hearing you' : 'Listening'}
+              {always.saved > 0 ? `  ·  ${always.saved} saved` : ''}
+            </Text>
+          )}
+          {!isAlways && live && (
             <>
               <DotNumber value={elapsed || '00:00'} dot={5} />
               <Ruler />
@@ -75,7 +91,7 @@ export default function Capture() {
       </View>
 
       <View style={s.bottom}>
-        {rec.error && <Text style={s.error}>{rec.error}</Text>}
+        {(isAlways ? always.error : rec.error) && <Text style={s.error}>{isAlways ? always.error : rec.error}</Text>}
         {lastSaved && !live && (
           <Glass radius={999} style={s.toast}>
             <Text style={s.toastText}>{lastSaved}</Text>
@@ -125,7 +141,7 @@ const s = StyleSheet.create({
   tickTall: { height: 11, backgroundColor: W.muted, opacity: 0.5 },
   tickNow: { height: 16, width: 2, backgroundColor: W.accent, opacity: 1 },
 
-  bottom: { gap: 14, paddingBottom: 104, alignItems: 'center' },
+  bottom: { gap: 14, paddingBottom: tabBarSpace, alignItems: 'center' },
   action: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
     alignSelf: 'stretch', backgroundColor: W.text, borderRadius: 999, paddingVertical: 18,
@@ -133,6 +149,7 @@ const s = StyleSheet.create({
   actionLive: { backgroundColor: W.accent },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: W.onAccent },
   actionText: { color: W.onAccent, fontSize: 16, fontWeight: '500' },
+  status: { color: W.muted, fontSize: 14, letterSpacing: 0.3 },
   toast: { paddingVertical: 9, paddingHorizontal: 16 },
   toastText: { color: W.text, fontSize: 13 },
   error: { color: W.danger, fontSize: 13, textAlign: 'center' },

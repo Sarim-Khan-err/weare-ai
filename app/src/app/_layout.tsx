@@ -9,6 +9,7 @@ import AppTabs from '@/components/app-tabs';
 import { SignIn } from '@/components/sign-in';
 import { W } from '@/constants/weare';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { AlwaysOnProvider } from '@/lib/always-on';
 import { CaptureModeProvider } from '@/lib/capture-mode';
 import { backfillSearchVectors } from '@/lib/maintenance';
 
@@ -44,7 +45,9 @@ function Gate() {
   if (!session) return <SignIn />;
   return (
     <CaptureModeProvider>
-      <AppTabs />
+      <AlwaysOnProvider>
+        <AppTabs />
+      </AlwaysOnProvider>
     </CaptureModeProvider>
   );
 }

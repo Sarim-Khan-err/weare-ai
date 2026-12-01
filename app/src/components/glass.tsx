@@ -1,6 +1,6 @@
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { createContext, useContext, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { W } from '@/constants/weare';
@@ -91,6 +91,7 @@ export function Glass({
   return (
     <View style={[styles.glass, { borderRadius: radius }, style]}>
       {/* Decoration only: must never catch taps meant for inputs or buttons inside. */}
+      {BLUR && (
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.behind]}>
         <BlurView
           intensity={40}
@@ -100,14 +101,22 @@ export function Glass({
           style={StyleSheet.absoluteFill}
         />
       </View>
+      )}
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, styles.behind, { backgroundColor: strong ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.5)' }]}
+        style={[StyleSheet.absoluteFill, styles.behind, { backgroundColor: strong ? VEIL.strong : VEIL.normal }]}
       />
       {children}
     </View>
   );
 }
+
+// Android's blur comes out grey (it darkens what it blurs). The light behind the glass is soft and
+// smooth, so on Android a translucent white veil over it reads as frosted glass without the grey cast.
+const BLUR = Platform.OS !== 'android';
+const VEIL = BLUR
+  ? { normal: 'rgba(255,255,255,0.5)', strong: 'rgba(255,255,255,0.72)' }
+  : { normal: 'rgba(255,255,255,0.55)', strong: 'rgba(255,255,255,0.78)' };
 
 const styles = StyleSheet.create({
   behind: { zIndex: -1 },

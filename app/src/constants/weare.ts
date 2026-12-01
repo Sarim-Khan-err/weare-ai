@@ -43,3 +43,9 @@ export const emberGlow: ViewStyle = Platform.select({
     elevation: 6,
   },
 })!;
+
+/**
+ * Space to leave above the tab bar. On web the tabs float over the bottom of the screen;
+ * on Android/iOS the native tab bar already reserves its own space.
+ */
+export const tabBarSpace = Platform.OS === 'web' ? 96 : 20;

@@ -18,7 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/components/side-drawer';
 import { AuraOrb } from '@/components/aura-orb';
 import { Glass, GlassScreen } from '@/components/glass';
-import { emberGlow, softShadow, W } from '@/constants/weare';
+import { emberGlow, softShadow, tabBarSpace, W } from '@/constants/weare';
 import {
   askMemory,
   deleteChat,
@@ -144,7 +144,7 @@ export default function Ask() {
 
   return (
     <GlassScreen light="bottom">
-    <SafeAreaView style={s.root}>
+    <SafeAreaView style={s.root} edges={['top']}>
       {/* Header: menu · title · new chat */}
       <View style={s.header}>
         <IconButton label="Open chats" onPress={openDrawer}>
@@ -437,7 +437,7 @@ const s = StyleSheet.create({
   thinkingText: { color: W.muted, fontSize: 14, fontStyle: 'italic' },
 
   // Composer
-  composerWrap: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 96, alignItems: 'center' },
+  composerWrap: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: tabBarSpace, alignItems: 'center' },
   composer: {
     width: '100%', maxWidth: 680, borderRadius: 28,
     borderColor: W.line, ...softShadow,

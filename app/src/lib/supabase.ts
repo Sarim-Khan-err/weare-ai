@@ -1,3 +1,5 @@
+import './crypto-polyfill'; // must run before Supabase creates its auth client
+
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
