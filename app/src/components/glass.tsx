@@ -90,13 +90,16 @@ export function Glass({
   const target = useContext(TargetContext);
   return (
     <View style={[styles.glass, { borderRadius: radius }, style]}>
-      <BlurView
-        intensity={40}
-        tint="light"
-        blurTarget={target ?? undefined}
-        blurMethod="dimezisBlurViewSdk31Plus"
-        style={StyleSheet.absoluteFill}
-      />
+      {/* Decoration only: must never catch taps meant for inputs or buttons inside. */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <BlurView
+          intensity={40}
+          tint="light"
+          blurTarget={target ?? undefined}
+          blurMethod="dimezisBlurViewSdk31Plus"
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
       <View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { backgroundColor: strong ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.5)' }]}
