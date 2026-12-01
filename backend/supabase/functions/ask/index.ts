@@ -1,6 +1,8 @@
 // Supabase Edge Function: ask
-// POST { question, history?: {role:'user'|'assistant', content}[], timezone?: string } with the user's auth header.
+// POST { question, chat_id?: string, timezone?: string } with the user's auth header.
 // Answers from the caller's own memories only, citing the moments it used.
+// Every exchange is saved to chats/chat_messages; omit chat_id to start a new chat.
+// Returns { answer, sources, chat_id }.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -34,10 +36,22 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const question = String(body.question ?? '').trim().slice(0, 1000);
     if (!question) return json({ error: 'Ask something' }, 400);
-    const history: Turn[] = (Array.isArray(body.history) ? body.history : [])
-      .filter((t: Turn) => (t.role === 'user' || t.role === 'assistant') && typeof t.content === 'string')
-      .slice(-6);
     const timezone = typeof body.timezone === 'string' ? body.timezone : 'UTC';
+    const userId = userData.user.id;
+
+    // Earlier turns come from the saved chat (RLS: only the caller's own chat is readable).
+    let chatId: string | null = typeof body.chat_id === 'string' ? body.chat_id : null;
+    let history: Turn[] = [];
+    if (chatId) {
+      const { data: past, error: pastErr } = await db
+        .from('chat_messages')
+        .select('role, content')
+        .eq('chat_id', chatId)
+        .order('created_at', { ascending: false })
+        .limit(6);
+      if (pastErr) throw new Error(pastErr.message);
+      history = ((past ?? []) as Turn[]).reverse();
+    }
 
     // 1. Find relevant moment ids: semantic matches (best effort) + most recent.
     const ids = new Set<string>();
@@ -58,8 +72,29 @@ Deno.serve(async (req) => {
       .limit(RECENT);
     for (const r of recent ?? []) ids.add(r.id);
 
+    // Save the exchange to the chat (creating it on the first question) and reply.
+    const reply = async (answer: string, sources: unknown[]) => {
+      if (!chatId) {
+        const title = question.length > 60 ? `${question.slice(0, 57).trimEnd()}…` : question;
+        const { data: chat, error: chatErr } = await db
+          .from('chats')
+          .insert({ user_id: userId, title })
+          .select('id')
+          .single();
+        if (chatErr || !chat) throw new Error(`Could not save chat: ${chatErr?.message}`);
+        chatId = chat.id;
+      }
+      const { error: msgErr } = await db.from('chat_messages').insert([
+        { chat_id: chatId, user_id: userId, role: 'user', content: question },
+        { chat_id: chatId, user_id: userId, role: 'assistant', content: answer, sources },
+      ]);
+      if (msgErr) throw new Error(`Could not save messages: ${msgErr.message}`);
+      await db.from('chats').update({ updated_at: new Date().toISOString() }).eq('id', chatId);
+      return json({ answer, sources, chat_id: chatId });
+    };
+
     if (!ids.size) {
-      return json({ answer: "I don't have any memories yet. Capture a moment first, then ask me about it.", sources: [] });
+      return await reply("I don't have any memories yet. Capture a moment first, then ask me about it.", []);
     }
 
     // 2. Load those moments with their extracted memories.
@@ -108,7 +143,7 @@ Rules:
       .map((m, i) => ({ ref: `M${i + 1}`, segment_id: m.id, happened_at: m.started_at, summary: m.summary }))
       .filter((_, i) => cited.has(i));
 
-    return json({ answer: answer.trim(), sources });
+    return await reply(answer.trim(), sources);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error('ask', message);
