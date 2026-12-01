@@ -25,6 +25,7 @@ import {
   type ChatSummary,
   type ChatTurn,
 } from '@/lib/ask';
+import { splitCitations, stripCitations } from '@/lib/citations';
 import { useElapsed } from '@/lib/use-elapsed';
 import { useRecorder } from '@/lib/use-recorder';
 
@@ -256,7 +257,7 @@ export default function Ask() {
 function Answer({ turn }: { turn: ChatTurn }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    await Clipboard.setStringAsync(turn.content.replace(/\s*[[【]\s*M\d+\s*[\]】]/g, ''));
+    await Clipboard.setStringAsync(stripCitations(turn.content));
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -377,17 +378,11 @@ function MicGlyph() {
   );
 }
 
-/** Show [M1]-style citations as small accent markers inside the answer. */
+/** Show citations as small accent markers inside the answer. */
 function renderCitations(text: string) {
-  // Accept [M2] and 【M2】: the streamed text arrives before the server normalises it.
-  return text.split(/([[【]\s*M\d+\s*[\]】])/g).map((part, i) => {
-    const ref = part.match(/^[[【]\s*(M\d+)\s*[\]】]$/);
-    return ref ? (
-      <Text key={i} style={s.cite}>{` ${ref[1]}`}</Text>
-    ) : (
-      part
-    );
-  });
+  return splitCitations(text).map((part, i) =>
+    part.kind === 'cite' ? <Text key={i} style={s.cite}>{` ${part.ref}`}</Text> : part.text,
+  );
 }
 
 const s = StyleSheet.create({

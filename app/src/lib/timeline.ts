@@ -1,4 +1,7 @@
+import { dayKey } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
+
+export { dayKey };
 
 export type MemoryKind = 'task' | 'idea' | 'person' | 'topic' | 'event';
 
@@ -45,10 +48,6 @@ export async function setDone(memoryId: string, done: boolean) {
 }
 
 export type DayEntry = { key: string; date: Date; moments: number };
-
-/** Local calendar-day key, e.g. "2026-12-01". Days follow the phone's timezone, not UTC. */
-export const dayKey = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Days that have moments, newest first, with how many moments each has (last 90 days). */
 export async function listDays(): Promise<DayEntry[]> {

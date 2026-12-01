@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/components/side-drawer';
 import { W } from '@/constants/weare';
+import { dayLabel } from '@/lib/dates';
 import { mergePeople } from '@/lib/names';
 import { processSegment } from '@/lib/segments';
 import {
@@ -16,16 +17,6 @@ import {
   type DaySegment,
   type Memory,
 } from '@/lib/timeline';
-
-/** "Today", "Yesterday", or "Mon, 30 Nov". */
-function dayLabel(d: Date) {
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (dayKey(d) === dayKey(today)) return 'Today';
-  if (dayKey(d) === dayKey(yesterday)) return 'Yesterday';
-  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-}
 
 export default function Today() {
   const [day, setDay] = useState(() => new Date());
