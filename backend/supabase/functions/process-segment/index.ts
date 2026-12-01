@@ -58,8 +58,9 @@ Deno.serve(async (req) => {
       transcript = await transcribe(audio, seg.audio_path!.split('/').pop()!);
     }
 
-    if (!transcript.trim()) {
-      // Silence or noise: nothing worth remembering.
+    // Silence or noise: Whisper often returns a stray word or two ("Okay.", "Thank you.")
+    // for near-silent audio. Under 3 words there is nothing worth remembering.
+    if (transcript.trim().split(/\s+/).filter(Boolean).length < 3) {
       if (seg.audio_path) await admin.storage.from('audio').remove([seg.audio_path]);
       await admin.from('segments').update({ status: 'extracted', transcript: '', audio_path: null }).eq('id', seg.id);
       return json({ ok: true, empty: true });

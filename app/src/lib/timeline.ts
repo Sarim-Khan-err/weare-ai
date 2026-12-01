@@ -38,7 +38,10 @@ export async function loadDay(day: Date): Promise<DaySegment[]> {
     .order('started_at', { ascending: false });
 
   if (error) throw error;
-  return (data ?? []) as DaySegment[];
+  // Hide recordings that turned out to be silence (processed, but nothing was said).
+  return ((data ?? []) as DaySegment[]).filter(
+    (s) => !(s.status === 'extracted' && !s.transcript?.trim() && !s.summary?.trim() && s.memories.length === 0),
+  );
 }
 
 /** Tick or untick a task/event. RLS ensures users can only change their own memories. */

@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/components/side-drawer';
 import { W } from '@/constants/weare';
 import { dayLabel } from '@/lib/dates';
+import { generateDigest, loadDigest } from '@/lib/digest';
 import { mergePeople } from '@/lib/names';
 import { processSegment } from '@/lib/segments';
 import {
@@ -132,6 +133,15 @@ export default function Today() {
           </View>
 
           {error && <Text style={s.error}>{error}</Text>}
+
+          <DaySummary
+            key={dayKey(day)}
+            day={day}
+            isToday={isToday}
+            ready={segments.some((x) => x.status === 'extracted')}
+            stillProcessing={pending}
+          />
+
           {!error && segments.length === 0 && (
             <Text style={s.empty}>
               {isToday ? 'Nothing captured yet. Your moments will gather here through the day.' : 'Nothing was captured on this day.'}
@@ -160,6 +170,97 @@ export default function Today() {
         </ScrollView>
       </SideDrawer>
     </SafeAreaView>
+  );
+}
+
+/**
+ * The day in a few sentences, at the top of the timeline.
+ * Past days are summarised automatically the first time they're opened (then saved);
+ * today is still happening, so it's on demand with "Summarize my day" / "Update".
+ */
+function DaySummary({
+  day,
+  isToday,
+  ready,
+  stillProcessing,
+}: {
+  day: Date;
+  isToday: boolean;
+  ready: boolean;
+  stillProcessing: boolean;
+}) {
+  const [summary, setSummary] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const autoTried = useRef(false);
+
+  const write = useCallback(async () => {
+    setWriting(true);
+    setFailed(null);
+    try {
+      setSummary(await generateDigest(day));
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : 'Could not write the summary.');
+    } finally {
+      setWriting(false);
+    }
+  }, [day]);
+
+  useEffect(() => {
+    let alive = true;
+    loadDigest(day)
+      .then((saved) => alive && setSummary(saved))
+      .catch(() => {})
+      .finally(() => alive && setLoaded(true));
+    return () => {
+      alive = false;
+    };
+  }, [day]);
+
+  // Past day with moments but no saved summary yet: write it once, automatically.
+  useEffect(() => {
+    if (!isToday && loaded && !summary && ready && !stillProcessing && !autoTried.current) {
+      autoTried.current = true;
+      void write();
+    }
+  }, [isToday, loaded, summary, ready, stillProcessing, write]);
+
+  if (!ready || !loaded) return null;
+
+  if (writing && !summary) {
+    return (
+      <View style={s.summaryCard}>
+        <Text style={s.summaryLabel}>THE DAY</Text>
+        <Text style={s.processing}>Writing your day…</Text>
+      </View>
+    );
+  }
+
+  if (!summary) {
+    return (
+      <View style={s.summaryCard}>
+        {failed && <Text style={s.error}>{failed}</Text>}
+        <Pressable onPress={write} disabled={writing} style={({ pressed }) => [s.summaryButton, pressed && s.pressed]}>
+          <Text style={s.summaryButtonText}>{isToday ? 'Summarize my day' : 'Summarize this day'}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <View style={s.summaryCard}>
+      <View style={s.summaryHead}>
+        <Text style={s.summaryLabel}>THE DAY</Text>
+        {isToday && (
+          <Pressable onPress={write} disabled={writing} hitSlop={8} accessibilityLabel="Update summary">
+            <Text style={s.summaryAction}>{writing ? 'Updating…' : 'Update'}</Text>
+          </Pressable>
+        )}
+      </View>
+      <Text style={s.summaryText}>{summary}</Text>
+      {failed && <Text style={s.error}>{failed}</Text>}
+    </View>
   );
 }
 
@@ -308,6 +409,14 @@ const s = StyleSheet.create({
   name: { color: W.text, fontSize: 14, fontWeight: '500' },
   saidText: { color: W.muted, fontSize: 14 },
 
+  summaryCard: { borderWidth: 1, borderColor: W.line, borderRadius: 18, padding: 18, gap: 10, marginBottom: 28 },
+  summaryHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  summaryLabel: { color: W.accent, fontFamily: W.mono, fontSize: 10, letterSpacing: 1.5 },
+  summaryAction: { color: W.muted, fontSize: 12 },
+  summaryText: { color: W.text, fontSize: 16, lineHeight: 25, fontWeight: '300' },
+  summaryButton: { alignSelf: 'flex-start', borderWidth: 1, borderColor: W.line, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
+  summaryButtonText: { color: W.text, fontSize: 13 },
+  pressed: { opacity: 0.6 },
   processing: { color: W.muted, fontSize: 14, fontStyle: 'italic' },
   error: { color: '#E5484D', fontSize: 14 },
   retry: { color: W.accent, fontFamily: W.mono, fontSize: 10, letterSpacing: 1, marginTop: 6 },
