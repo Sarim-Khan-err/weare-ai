@@ -81,6 +81,15 @@ export function AuraOrb({ size = 200, active = false, style }: { size?: number; 
         </Svg>
       </Animated.View>
 
+      {/* Ember drop shadow under the sphere so it lifts off the background (matches the site) */}
+      <Animated.View
+        style={{
+          position: 'absolute', left: (size - d) / 2, top: (size - d) / 2, width: d, height: d,
+          borderRadius: s, backgroundColor: W.glow, transform: [{ scale }],
+          boxShadow: `0 ${d * 0.1}px ${d * 0.25}px rgba(242,106,27,0.45)`,
+        }}
+      />
+
       <Animated.View
         style={{
           position: 'absolute', left: (size - d) / 2, top: (size - d) / 2, width: d, height: d,
