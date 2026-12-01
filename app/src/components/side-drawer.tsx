@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,11 +11,14 @@ import { W } from '@/constants/weare';
 export function SideDrawer({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
   const { width } = useWindowDimensions();
   const panelWidth = Math.min(320, width * 0.85);
-  const progress = useRef(new Animated.Value(0)).current;
+  // useState (not useRef) so the animated value can be read while rendering.
+  const [progress] = useState(() => new Animated.Value(0));
+  // Stay mounted while the close animation plays. Opening mounts immediately
+  // (state adjusted during render, React's recommended alternative to setState-in-effect).
   const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
 
   useEffect(() => {
-    if (open) setMounted(true);
     Animated.timing(progress, {
       toValue: open ? 1 : 0,
       duration: 220,

@@ -1,5 +1,5 @@
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type Finished = (uri: string, startedAt: Date, endedAt: Date) => void;
 
@@ -19,8 +19,11 @@ export function useRecorder(onFinished?: Finished) {
 
   const wantRecording = useRef(false);
   const startedAtRef = useRef<Date | null>(null);
+  // Keep the latest callback without re-creating start/stop ("latest ref" pattern).
   const onFinishedRef = useRef(onFinished);
-  onFinishedRef.current = onFinished;
+  useEffect(() => {
+    onFinishedRef.current = onFinished;
+  });
 
   async function start() {
     if (wantRecording.current) return;
