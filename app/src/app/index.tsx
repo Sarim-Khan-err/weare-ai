@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
 import { processSegment, uploadSegment } from '@/lib/segments';
+import { useElapsed } from '@/lib/use-elapsed';
 import { useRecorder } from '@/lib/use-recorder';
 import { W } from '@/constants/weare';
 
@@ -61,18 +62,6 @@ export default function Home() {
       <Text style={s.footer}>{info.hint}</Text>
     </SafeAreaView>
   );
-}
-
-function useElapsed(since: Date | null) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!since) return;
-    const t = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, [since]);
-  if (!since) return '';
-  const s = Math.floor((Date.now() - since.getTime()) / 1000);
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
 const s = StyleSheet.create({

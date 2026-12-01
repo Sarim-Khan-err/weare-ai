@@ -2,23 +2,12 @@
 // POST { segment_id } with the user's auth header.
 // audio -> Whisper (Groq) -> transcript -> Gemini extraction + embeddings -> rows -> delete audio.
 //
-// Secrets (set in Supabase dashboard -> Edge Functions -> Secrets):
-//   GROQ_API_KEY, GEMINI_API_KEY
-// Optional overrides: WHISPER_MODEL, GEMINI_MODEL, EMBED_MODEL, GROQ_LLM_MODEL (fallback extractor)
-// SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are provided automatically.
+// Secrets and model overrides: see ../_shared/ai.ts.
+// SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const WHISPER_MODEL = Deno.env.get('WHISPER_MODEL') ?? 'whisper-large-v3';
-// Google retires model names for new keys; override with the GEMINI_MODEL secret without redeploying.
-const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash';
-const EMBED_MODEL = Deno.env.get('EMBED_MODEL') ?? 'gemini-embedding-001';
-const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
-
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { cors, embed, generate, json, transcribe } from '../_shared/ai.ts';
 
 type Extracted = {
   summary: string;
@@ -127,21 +116,6 @@ Deno.serve(async (req) => {
   }
 });
 
-async function transcribe(audio: Blob, filename: string): Promise<string> {
-  const form = new FormData();
-  form.append('file', audio, filename);
-  form.append('model', WHISPER_MODEL);
-  form.append('response_format', 'json');
-  // No language set: Whisper auto-detects, which handles Urdu-English code-switching best.
-  const res = await fetchRetry('https://api.groq.com/openai/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${Deno.env.get('GROQ_API_KEY')}` },
-    body: form,
-  });
-  if (!res.ok) throw new Error(`Whisper ${res.status}: ${await res.text()}`);
-  return (await res.json()).text ?? '';
-}
-
 async function extract(transcript: string, startedAt: string): Promise<Extracted> {
   const prompt = `You are the memory of the person speaking. The recording started at ${startedAt}.
 Speech may mix Urdu and English. Write everything in clear English.
@@ -166,14 +140,33 @@ Rules:
 Transcript:
 """${transcript}"""`;
 
-  try {
-    return normalize(await extractGemini(prompt));
-  } catch (e) {
-    // Free Gemini is often overloaded (503). Fall back to Groq so the moment still gets understood.
-    console.warn('gemini extract failed, falling back to groq:', e instanceof Error ? e.message : e);
-    return normalize(await extractGroq(prompt));
-  }
+  const text = await generate({ prompt, system: EXTRACT_SHAPE, schema: EXTRACT_SCHEMA });
+  return normalize(JSON.parse(text));
 }
+
+const EXTRACT_SHAPE =
+  'Reply with JSON only, shaped exactly as {"summary": string, "items": [{"kind": "task"|"idea"|"person"|"topic"|"event", "title": string, "details": string, "due_at": string|null}]}.';
+
+const EXTRACT_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    summary: { type: 'STRING' },
+    items: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          kind: { type: 'STRING', enum: ['task', 'idea', 'person', 'topic', 'event'] },
+          title: { type: 'STRING' },
+          details: { type: 'STRING' },
+          due_at: { type: 'STRING', nullable: true },
+        },
+        required: ['kind', 'title'],
+      },
+    },
+  },
+  required: ['summary', 'items'],
+};
 
 const KINDS = new Set(['task', 'idea', 'person', 'topic', 'event']);
 
@@ -213,118 +206,4 @@ function editDistance(a: string, b: string): number {
     for (let j = 1; j <= b.length; j++)
       d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length];
-}
-
-/** Preferred Groq chat models, best first. Groq retires names, so we pick from what the key can see. */
-const GROQ_PREFERRED = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant'];
-
-async function pickGroqModel(): Promise<string> {
-  const override = Deno.env.get('GROQ_LLM_MODEL');
-  if (override) return override;
-  const res = await fetchRetry('https://api.groq.com/openai/v1/models', {
-    headers: { Authorization: `Bearer ${Deno.env.get('GROQ_API_KEY')}` },
-  });
-  if (!res.ok) throw new Error(`Groq models ${res.status}: ${await res.text()}`);
-  const ids: string[] = ((await res.json()).data ?? []).map((m: { id: string }) => m.id);
-  const chosen = GROQ_PREFERRED.find((id) => ids.includes(id))
-    ?? ids.find((id) => !/whisper|tts|guard|distil/i.test(id));
-  if (!chosen) throw new Error('No Groq chat model available');
-  return chosen;
-}
-
-async function extractGroq(prompt: string): Promise<Partial<Extracted>> {
-  const model = await pickGroqModel();
-  const res = await fetchRetry('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('GROQ_API_KEY')}` },
-    body: JSON.stringify({
-      model,
-      temperature: 0.2,
-      response_format: { type: 'json_object' },
-      messages: [
-        {
-          role: 'system',
-          content:
-            'Reply with JSON only, shaped exactly as {"summary": string, "items": [{"kind": "task"|"idea"|"person"|"topic"|"event", "title": string, "details": string, "due_at": string|null}]}.',
-        },
-        { role: 'user', content: prompt },
-      ],
-    }),
-  });
-  if (!res.ok) throw new Error(`Groq ${model} ${res.status}: ${await res.text()}`);
-  console.log('extracted with groq model', model);
-  return JSON.parse((await res.json()).choices?.[0]?.message?.content ?? '{}');
-}
-
-async function extractGemini(prompt: string): Promise<Partial<Extracted>> {
-  const res = await fetchRetry(`${GEMINI}/${GEMINI_MODEL}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY')! },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: 'OBJECT',
-          properties: {
-            summary: { type: 'STRING' },
-            items: {
-              type: 'ARRAY',
-              items: {
-                type: 'OBJECT',
-                properties: {
-                  kind: { type: 'STRING', enum: ['task', 'idea', 'person', 'topic', 'event'] },
-                  title: { type: 'STRING' },
-                  details: { type: 'STRING' },
-                  due_at: { type: 'STRING', nullable: true },
-                },
-                required: ['kind', 'title'],
-              },
-            },
-          },
-          required: ['summary', 'items'],
-        },
-      },
-    }),
-  }, 2);
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
-  const text = (await res.json()).candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
-  return JSON.parse(text);
-}
-
-async function embed(texts: string[]): Promise<number[][]> {
-  const res = await fetchRetry(`${GEMINI}/${EMBED_MODEL}:batchEmbedContents`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY')! },
-    body: JSON.stringify({
-      requests: texts.map((text) => ({
-        model: `models/${EMBED_MODEL}`,
-        content: { parts: [{ text }] },
-        outputDimensionality: 768, // matches vector(768) in the schema
-      })),
-    }),
-  });
-  if (!res.ok) throw new Error(`Embeddings ${res.status}: ${await res.text()}`);
-  return ((await res.json()).embeddings ?? []).map((e: { values: number[] }) => e.values);
-}
-
-/**
- * fetch with retries for temporary provider errors (rate limits, overloads).
- * Free tiers return 429/503 at busy times; waiting a few seconds usually succeeds.
- */
-async function fetchRetry(url: string, init: RequestInit, attempts = 4): Promise<Response> {
-  let res: Response | undefined;
-  for (let i = 0; i < attempts; i++) {
-    res = await fetch(url, init);
-    if (![429, 500, 502, 503, 504].includes(res.status)) return res;
-    if (i < attempts - 1) {
-      await res.body?.cancel();
-      await new Promise((r) => setTimeout(r, 1500 * 2 ** i)); // 1.5s, 3s, 6s
-    }
-  }
-  return res!;
-}
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 }

@@ -5,7 +5,7 @@ import type { CaptureMode } from '@/lib/capture-mode';
 import { supabase } from '@/lib/supabase';
 
 /** Web records WebM in the browser; native presets record AAC in an .m4a container. */
-const FORMAT = Platform.OS === 'web'
+export const AUDIO_FORMAT = Platform.OS === 'web'
   ? { ext: 'webm', type: 'audio/webm' }
   : { ext: 'm4a', type: 'audio/mp4' };
 
@@ -20,7 +20,7 @@ export async function uploadSegment(uri: string, startedAt: Date, endedAt: Date,
   if (!userId) throw new Error('Not signed in.');
 
   const id = randomUUID();
-  const path = `${userId}/${id}.${FORMAT.ext}`;
+  const path = `${userId}/${id}.${AUDIO_FORMAT.ext}`;
 
   const { error: rowError } = await supabase.from('segments').insert({
     id,
@@ -36,7 +36,7 @@ export async function uploadSegment(uri: string, startedAt: Date, endedAt: Date,
   const body = await (await fetch(uri)).arrayBuffer();
   const { error: uploadError } = await supabase.storage
     .from('audio')
-    .upload(path, body, { contentType: FORMAT.type, upsert: false });
+    .upload(path, body, { contentType: AUDIO_FORMAT.type, upsert: false });
 
   if (uploadError) {
     await supabase.from('segments').update({ status: 'failed', audio_path: null }).eq('id', id);
