@@ -1,10 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Animated,
-  Easing,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,11 +10,11 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/components/side-drawer';
 import { W } from '@/constants/weare';
 import {
   askMemory,
@@ -293,7 +291,7 @@ function Answer({ turn }: { turn: ChatTurn }) {
   );
 }
 
-/** Slide-in sidebar of recent chats with New chat at the top; tap outside to close. */
+/** Recent chats in the shared sidebar, with New chat at the top. */
 function Sidebar(props: {
   open: boolean;
   chats: ChatSummary[];
@@ -304,59 +302,32 @@ function Sidebar(props: {
   onOpen: (chat: ChatSummary) => void;
   onDelete: (chat: ChatSummary) => void;
 }) {
-  const { width } = useWindowDimensions();
-  const panelWidth = Math.min(320, width * 0.85);
-  const progress = useRef(new Animated.Value(0)).current;
-  const [mounted, setMounted] = useState(props.open);
-
-  useEffect(() => {
-    if (props.open) setMounted(true);
-    Animated.timing(progress, {
-      toValue: props.open ? 1 : 0,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start(({ finished }) => {
-      if (finished && !props.open) setMounted(false);
-    });
-  }, [props.open, progress]);
-
-  if (!mounted) return null;
-  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-panelWidth, 0] });
-
   return (
-    <View style={StyleSheet.absoluteFill}>
-      <Animated.View style={[StyleSheet.absoluteFill, s.backdrop, { opacity: progress }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={props.onClose} accessibilityLabel="Close chats" />
-      </Animated.View>
-      <Animated.View style={[s.panel, { width: panelWidth, transform: [{ translateX }] }]}>
-        <SafeAreaView style={s.flex} edges={['top', 'bottom', 'left']}>
-          <Text style={s.panelBrand}>weare</Text>
-          <Pressable onPress={props.onNew} style={({ pressed }) => [s.panelNew, pressed && s.pressed]}>
-            <ComposeGlyph />
-            <Text style={s.panelNewText}>New chat</Text>
-          </Pressable>
-
-          <Text style={s.panelLabel}>Recents</Text>
-          <ScrollView contentContainerStyle={s.panelList}>
-            {props.error && <Text style={s.error}>{props.error}</Text>}
-            {!props.error && props.chats.length === 0 && <Text style={s.panelEmpty}>Your chats will show up here.</Text>}
-            {props.chats.map((c) => (
-              <Pressable
-                key={c.id}
-                onPress={() => props.onOpen(c)}
-                onLongPress={() => props.onDelete(c)}
-                style={({ pressed }) => [s.chatRow, c.id === props.activeId && s.chatRowActive, pressed && s.pressed]}>
-                <Text style={s.chatTitle} numberOfLines={1}>{c.title}</Text>
-                <Pressable onPress={() => props.onDelete(c)} hitSlop={10} accessibilityLabel={`Delete ${c.title}`}>
-                  <Text style={s.chatDelete}>✕</Text>
-                </Pressable>
+    <SideDrawer open={props.open} onClose={props.onClose}>
+      <Pressable onPress={props.onNew} style={({ pressed }) => [s.panelNew, pressed && s.pressed]}>
+        <ComposeGlyph />
+        <Text style={s.panelNewText}>New chat</Text>
+      </Pressable>
+      <DrawerLabel>Recents</DrawerLabel>
+      <ScrollView contentContainerStyle={drawerStyles.list}>
+        {props.error && <Text style={drawerStyles.error}>{props.error}</Text>}
+        {!props.error && props.chats.length === 0 && <Text style={drawerStyles.empty}>Your chats will show up here.</Text>}
+        {props.chats.map((c) => (
+          <DrawerRow
+            key={c.id}
+            label={c.title}
+            active={c.id === props.activeId}
+            onPress={() => props.onOpen(c)}
+            onLongPress={() => props.onDelete(c)}
+            trailing={
+              <Pressable onPress={() => props.onDelete(c)} hitSlop={10} accessibilityLabel={`Delete ${c.title}`}>
+                <Text style={s.chatDelete}>✕</Text>
               </Pressable>
-            ))}
-          </ScrollView>
-        </SafeAreaView>
-      </Animated.View>
-    </View>
+            }
+          />
+        ))}
+      </ScrollView>
+    </SideDrawer>
   );
 }
 
@@ -386,15 +357,6 @@ function confirmDelete(title: string, onDelete: () => void) {
 }
 
 // ---- Drawn glyphs, so we need no icon library.
-
-function MenuGlyph() {
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={[s.bar, { width: 18 }]} />
-      <View style={[s.bar, { width: 12 }]} />
-    </View>
-  );
-}
 
 function ComposeGlyph() {
   return (
@@ -438,7 +400,6 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6 },
   headerTitle: { flex: 1, color: W.text, fontSize: 15, textAlign: 'center' },
   iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  bar: { height: 1.8, borderRadius: 1, backgroundColor: W.text },
 
   // Fresh chat
   welcome: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 18 },
@@ -498,19 +459,7 @@ const s = StyleSheet.create({
   error: { color: '#E5484D', fontSize: 13, marginBottom: 8, width: '100%', maxWidth: 680 },
 
   // Sidebar
-  backdrop: { backgroundColor: 'rgba(0,0,0,0.55)' },
-  panel: {
-    position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: W.surface,
-    borderRightWidth: 1, borderRightColor: W.line, paddingHorizontal: 12,
-  },
-  panelBrand: { color: W.text, fontSize: 20, fontWeight: '300', letterSpacing: 2, paddingHorizontal: 8, paddingTop: 16, paddingBottom: 18 },
   panelNew: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 10, borderRadius: 12 },
   panelNewText: { color: W.text, fontSize: 15 },
-  panelLabel: { color: W.muted, fontSize: 12, paddingHorizontal: 10, marginTop: 20, marginBottom: 6 },
-  panelList: { paddingBottom: 24 },
-  panelEmpty: { color: W.muted, fontSize: 13, paddingHorizontal: 10 },
-  chatRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 10 },
-  chatRowActive: { backgroundColor: W.line },
-  chatTitle: { flex: 1, color: W.text, fontSize: 14 },
   chatDelete: { color: W.muted, fontSize: 12, paddingHorizontal: 4 },
 });

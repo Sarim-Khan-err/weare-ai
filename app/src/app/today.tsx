@@ -3,24 +3,67 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/components/side-drawer';
 import { W } from '@/constants/weare';
-import { processSegment } from '@/lib/segments';
 import { mergePeople } from '@/lib/names';
-import { loadDay, setDone, type DaySegment, type Memory } from '@/lib/timeline';
+import { processSegment } from '@/lib/segments';
+import {
+  dayKey,
+  listDays,
+  loadDay,
+  setDone,
+  type DayEntry,
+  type DaySegment,
+  type Memory,
+} from '@/lib/timeline';
+
+/** "Today", "Yesterday", or "Mon, 30 Nov". */
+function dayLabel(d: Date) {
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (dayKey(d) === dayKey(today)) return 'Today';
+  if (dayKey(d) === dayKey(yesterday)) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+}
 
 export default function Today() {
+  const [day, setDay] = useState(() => new Date());
   const [segments, setSegments] = useState<DaySegment[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isToday = dayKey(day) === dayKey(new Date());
 
   const refresh = useCallback(async () => {
     try {
-      setSegments(await loadDay(new Date()));
+      setSegments(await loadDay(day));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load your day.');
     }
-  }, []);
+  }, [day]);
+
+  // Days sidebar (same pattern as chats in Ask).
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [days, setDays] = useState<DayEntry[]>([]);
+  const [daysError, setDaysError] = useState<string | null>(null);
+  const openDrawer = async () => {
+    setDrawerOpen(true);
+    setDaysError(null);
+    try {
+      setDays(await listDays());
+    } catch (e) {
+      setDaysError(e instanceof Error ? e.message : 'Could not load your days.');
+    }
+  };
+  const pickDay = (d: Date) => {
+    setDrawerOpen(false);
+    setSegments([]);
+    setDay(d);
+  };
+  // Always offer Today at the top, even before anything is captured.
+  const dayRows: DayEntry[] =
+    days[0]?.key === dayKey(new Date()) ? days : [{ key: dayKey(new Date()), date: new Date(), moments: 0 }, ...days];
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
@@ -67,6 +110,11 @@ export default function Today() {
 
   return (
     <SafeAreaView style={s.root}>
+      <View style={s.header}>
+        <Pressable onPress={openDrawer} hitSlop={10} accessibilityLabel="Previous days" style={s.iconBtn}>
+          <MenuGlyph />
+        </Pressable>
+      </View>
       <ScrollView
         contentContainerStyle={s.scroll}
         refreshControl={
@@ -82,9 +130,9 @@ export default function Today() {
         }>
         <View style={s.column}>
           <Text style={s.date}>
-            {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
+            {day.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
           </Text>
-          <Text style={s.title}>Today</Text>
+          <Text style={s.title}>{dayLabel(day)}</Text>
 
           <View style={s.stats}>
             <Stat value={segments.length} label="moments" />
@@ -94,7 +142,9 @@ export default function Today() {
 
           {error && <Text style={s.error}>{error}</Text>}
           {!error && segments.length === 0 && (
-            <Text style={s.empty}>Nothing captured yet. Your moments will gather here through the day.</Text>
+            <Text style={s.empty}>
+              {isToday ? 'Nothing captured yet. Your moments will gather here through the day.' : 'Nothing was captured on this day.'}
+            </Text>
           )}
 
           {segments.map((seg) => (
@@ -102,6 +152,22 @@ export default function Today() {
           ))}
         </View>
       </ScrollView>
+
+      <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
+        <DrawerLabel>Days</DrawerLabel>
+        <ScrollView contentContainerStyle={drawerStyles.list}>
+          {daysError && <Text style={drawerStyles.error}>{daysError}</Text>}
+          {dayRows.map((d) => (
+            <DrawerRow
+              key={d.key}
+              label={dayLabel(d.date)}
+              active={d.key === dayKey(day)}
+              onPress={() => pickDay(d.date)}
+              trailing={<Text style={drawerStyles.muted}>{d.moments}</Text>}
+            />
+          ))}
+        </ScrollView>
+      </SideDrawer>
     </SafeAreaView>
   );
 }
@@ -202,7 +268,9 @@ function Moment({
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: W.bg },
-  scroll: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 120, alignItems: 'center' },
+  header: { flexDirection: 'row', paddingHorizontal: 12, paddingTop: 6 },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  scroll: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 120, alignItems: 'center' },
   column: { width: '100%', maxWidth: 620 },
 
   date: { color: W.accent, fontFamily: W.mono, fontSize: 11, letterSpacing: 2 },
