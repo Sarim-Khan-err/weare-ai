@@ -1,3 +1,4 @@
+import { RecordingPresets, type RecordingOptions } from 'expo-audio';
 import { randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
 
@@ -8,6 +9,16 @@ import { supabase } from '@/lib/supabase';
 export const AUDIO_FORMAT = Platform.OS === 'web'
   ? { ext: 'webm', type: 'audio/webm' }
   : { ext: 'm4a', type: 'audio/mp4' };
+
+/**
+ * Recording settings tuned for speech: mono at 64 kbps (about 0.5 MB a minute). Plenty for
+ * transcription, and small enough to upload quickly on mobile data.
+ */
+export const SPEECH_RECORDING: RecordingOptions = {
+  ...RecordingPresets.HIGH_QUALITY,
+  numberOfChannels: 1,
+  bitRate: 64_000,
+};
 
 /**
  * Upload one recording to the private `audio` bucket and create its segments row.

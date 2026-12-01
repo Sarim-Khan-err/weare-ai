@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from 'expo-audio';
+import { AudioModule, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from 'expo-audio';
 import { File } from 'expo-file-system';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { useCaptureMode } from '@/lib/capture-mode';
-import { processSegment, uploadSegment } from '@/lib/segments';
+import { processSegment, SPEECH_RECORDING, uploadSegment } from '@/lib/segments';
 
 import { everyMs } from '../../modules/weare-clock';
 
@@ -27,13 +27,7 @@ const MIN_SPEECH_MS = 3_000;
 const SPEECH_MARGIN_DB = 12; // louder than the room's noise floor by this much = speech
 const SPEECH_FLOOR_DB = -50; // never treat anything quieter than this as speech
 
-const OPTIONS: RecordingOptions = {
-  ...RecordingPresets.HIGH_QUALITY,
-  isMeteringEnabled: true,
-  // Speech only: mono, modest bitrate (≈ 0.5 MB per minute) keeps uploads quick on mobile data.
-  numberOfChannels: 1,
-  bitRate: 64_000,
-};
+const OPTIONS: RecordingOptions = { ...SPEECH_RECORDING, isMeteringEnabled: true };
 
 const ON_KEY = 'weare.alwaysOn';
 
