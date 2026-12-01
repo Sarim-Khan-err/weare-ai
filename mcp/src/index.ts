@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+// Weare AI MCP server: gives coding agents (Claude Code, Codex, ...) read-only access
+// to your Weare memories over stdio.
+//
+//   node src/index.ts login    sign in once (opens your browser)
+//   node src/index.ts whoami   show the signed-in account
+//   node src/index.ts logout   sign out and delete the saved session
+//   node src/index.ts          run the MCP server (what agents launch)
+//
+// stdout belongs to the MCP protocol: everything human-readable goes to stderr.
+
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+
+import { login } from './login.ts';
+import { askMemory, getDay, openTasks, people, searchMoments } from './memory.ts';
+import { supabase } from './supabase.ts';
+
+const NOT_SIGNED_IN = 'Not signed in to Weare. Open a terminal in the Weare AI `mcp` folder, run `npm run login`, then try again.';
+
+/** Wrap a tool so errors come back as readable tool errors instead of crashing the server. */
+function tool(run: () => Promise<string>) {
+  return async () => {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return { content: [{ type: 'text' as const, text: NOT_SIGNED_IN }], isError: true };
+      return { content: [{ type: 'text' as const, text: await run() }] };
+    } catch (e) {
+      return { content: [{ type: 'text' as const, text: `Weare error: ${e instanceof Error ? e.message : String(e)}` }], isError: true };
+    }
+  };
+}
+
+async function serve() {
+  const server = new McpServer({ name: 'weare', version: '0.1.0' });
+  const readOnly = { readOnlyHint: true, openWorldHint: false };
+
+  server.registerTool(
+    'ask_memory',
+    {
+      title: 'Ask Weare',
+      description:
+        "Ask a question about the user's own day, conversations, people, ideas and plans. Answers come only from what " +
+        'Weare captured, with cited moments. Use for anything like "what did Ali say about the deck?" or "what did I decide yesterday?".',
+      inputSchema: { question: z.string().min(1).max(1000).describe('The question, in plain language') },
+      annotations: readOnly,
+    },
+    ({ question }) => tool(() => askMemory(question))(),
+  );
+
+  server.registerTool(
+    'open_tasks',
+    {
+      title: 'Open tasks',
+      description: "The user's unfinished tasks and upcoming events captured by Weare, soonest due first.",
+      annotations: readOnly,
+    },
+    tool(() => openTasks()),
+  );
+
+  server.registerTool(
+    'get_day',
+    {
+      title: 'Get a day',
+      description: 'Everything Weare captured on one day: the day summary, then each moment with its tasks, ideas and people.',
+      inputSchema: { date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD; defaults to today') },
+      annotations: readOnly,
+    },
+    ({ date }) => tool(() => getDay(date))(),
+  );
+
+  server.registerTool(
+    'search_moments',
+    {
+      title: 'Search moments',
+      description: 'Find moments that mention specific words (names, projects, places), with transcripts. Newest first.',
+      inputSchema: {
+        query: z.string().min(1).max(200).describe('Words to look for'),
+        limit: z.number().int().min(1).max(25).optional().describe('Max moments (default 10)'),
+      },
+      annotations: readOnly,
+    },
+    ({ query, limit }) => tool(() => searchMoments(query, limit))(),
+  );
+
+  server.registerTool(
+    'people',
+    {
+      title: 'People',
+      description: 'People the user has talked to or about, with what each of them said and when they were last mentioned.',
+      annotations: readOnly,
+    },
+    tool(() => people()),
+  );
+
+  await server.connect(new StdioServerTransport());
+  console.error('Weare MCP server running (stdio).');
+}
+
+const command = process.argv[2];
+try {
+  if (command === 'login') {
+    console.error(`Signed in as ${await login()}. Your agents can now use Weare.`);
+  } else if (command === 'logout') {
+    await supabase.auth.signOut({ scope: 'local' });
+    console.error('Signed out of Weare on this computer.');
+  } else if (command === 'whoami') {
+    const { data } = await supabase.auth.getUser();
+    console.error(data.user ? `Signed in as ${data.user.email}` : 'Not signed in.');
+  } else if (!command) {
+    await serve();
+  } else {
+    console.error(`Unknown command "${command}". Use: login | logout | whoami | (no command to serve)`);
+    process.exitCode = 1;
+  }
+} catch (e) {
+  console.error(e instanceof Error ? e.message : e);
+  process.exitCode = 1;
+}

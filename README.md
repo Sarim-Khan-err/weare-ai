@@ -10,7 +10,7 @@ A personal AI memory. It listens through your day, remembers conversations, idea
 | `app/tests/` | Unit tests for pure logic (Node's built-in test runner) |
 | `backend/supabase/migrations/` | Database schema, applied with `supabase db push` |
 | `backend/supabase/functions/` | Edge functions (Deno); shared AI helpers in `_shared/ai.ts` |
-| `mcp/` | (Phase 2) MCP server exposing memories to Claude Code / Codex |
+| `mcp/` | MCP server: read-only access to your memories for Claude Code / Codex (see `mcp/README.md`) |
 
 ## The app
 
@@ -66,7 +66,7 @@ npx supabase functions deploy <name> --remote=<project-ref> --use-api
 - **Week 2:** ✅ transcription, understanding, Today timeline, who-said-what
 - **Week 3:** ✅ Ask (chat, voice, history, streaming), days history, day summary, tests · ⏳ "me vs others" voice recognition
 - **Before other users:** landing page + privacy policy (to publish Google sign-in), paid / no-training AI tiers
-- **Phase 2:** MCP server, then the wearable band
+- **Phase 2:** ✅ MCP server (read-only tools) · next: approved actions from agents, then the wearable band
 
 ## Setup (accounts you need)
 

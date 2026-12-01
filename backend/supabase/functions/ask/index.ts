@@ -1,5 +1,5 @@
 // Supabase Edge Function: ask
-// POST { question, chat_id?: string, timezone?: string } with the user's auth header.
+// POST { question, chat_id?: string, timezone?: string, save?: boolean } with the user's auth header.
 // Answers from the caller's own memories only, citing the moments it used.
 // Every exchange is saved to chats/chat_messages; omit chat_id to start a new chat.
 // Replies with an NDJSON stream (see NDJSON_HEADERS below); errors before streaming are JSON { error }.
@@ -102,7 +102,9 @@ Deno.serve(async (req) => {
     const ids = new Set<string>([...semanticIds, ...(recent ?? []).map((r) => r.id)]);
 
     // Save the exchange to the chat (creating it on the first question) and reply.
-    const save = async (answer: string, sources: unknown[]): Promise<string> => {
+    // Agents (MCP) pass save:false so their questions don't fill the user's chat history.
+    const save = async (answer: string, sources: unknown[]): Promise<string | null> => {
+      if (body.save === false) return null;
       if (!chatId) {
         const title = question.length > 60 ? `${question.slice(0, 57).trimEnd()}…` : question;
         const { data: chat, error: chatErr } = await db

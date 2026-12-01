@@ -1,0 +1,31 @@
+{
+  "name": "weare-mcp",
+  "version": "0.1.0",
+  "description": "Weare AI MCP server: read-only access to your memories for coding agents",
+  "main": "src/index.ts",
+  "scripts": {
+    "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/index.ts",
+    "login": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/index.ts login",
+    "whoami": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/index.ts whoami",
+    "typecheck": "tsc --noEmit",
+    "logout": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/index.ts logout",
+    "smoke": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/smoke.ts"
+  },
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@supabase/supabase-js": "^2.120.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "bin": {
+    "weare-mcp": "src/index.ts"
+  },
+  "engines": {
+    "node": ">=23.6"
+  }
+}
