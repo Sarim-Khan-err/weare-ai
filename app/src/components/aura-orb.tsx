@@ -89,7 +89,7 @@ export function AuraOrb({ size = 200, active = false, style }: { size?: number; 
           <Svg width={d} height={d}>
             <Blob id="amber" cx={s * 0.55} cy={s * 1.45} r={s * 0.95} color={W.amber} />
             <Blob id="ember" cx={s * 1.5} cy={s * 1.1} r={s * 0.9} color={W.accent} />
-            <Blob id="char" cx={s * 0.7} cy={s * 0.45} r={s * 0.75} color={W.char} opacity={0.85} />
+            <Blob id="char" cx={s * 0.7} cy={s * 0.45} r={s * 0.75} color="#D7261A" opacity={0.85} />
           </Svg>
         </Animated.View>
         <Animated.View style={{ position: 'absolute', inset: 0, transform: [{ rotate: rotB }] }}>
