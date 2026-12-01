@@ -39,15 +39,44 @@ export async function fetchRetry(url: string, init: RequestInit, attempts = 4): 
 const groqAuth = () => ({ Authorization: `Bearer ${Deno.env.get('GROQ_API_KEY')}` });
 const geminiAuth = () => ({ 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY')! });
 
-/** Whisper via Groq. No language set: auto-detect handles Urdu-English code-switching best. */
+/**
+ * Whisper via Groq, returning Latin script only: English, with any Urdu as Roman Urdu.
+ * Language is left on auto-detect (forcing 'en' would translate Urdu away), but a Latin-script
+ * prompt steers Whisper, and anything still in Urdu script is transliterated afterwards.
+ */
 export async function transcribe(audio: Blob, filename: string): Promise<string> {
   const form = new FormData();
   form.append('file', audio, filename);
   form.append('model', WHISPER_MODEL);
   form.append('response_format', 'json');
+  // Style hint: Whisper continues in the script and register of its prompt.
+  form.append('prompt', 'Okay, so kal meeting hai with Ali. Haan, I will send the deck tomorrow, theek hai?');
   const res = await fetchRetry(`${GROQ}/audio/transcriptions`, { method: 'POST', headers: groqAuth(), body: form });
   if (!res.ok) throw new Error(`Whisper ${res.status}: ${await res.text()}`);
-  return (await res.json()).text ?? '';
+  const text: string = ((await res.json()).text ?? '').trim();
+  return hasNonLatinScript(text) ? await toLatinScript(text) : text;
+}
+
+/** Arabic/Urdu script, including Urdu-specific letters. */
+const NON_LATIN = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+export const hasNonLatinScript = (s: string) => NON_LATIN.test(s);
+
+async function toLatinScript(text: string): Promise<string> {
+  try {
+    const out = await generate({
+      temperature: 0,
+      system:
+        'You rewrite speech transcripts into Latin script. If the speaker was speaking English, output it as English. ' +
+        'Words that are genuinely Urdu become Roman Urdu (e.g. "kya haal hai", "theek hai"). Keep the meaning and wording; ' +
+        'do not translate Urdu into English, do not summarise, do not add anything. Output only the rewritten transcript.',
+      prompt: text,
+    });
+    const clean = out.trim();
+    return clean && !hasNonLatinScript(clean) ? clean : text;
+  } catch (e) {
+    console.warn('latin rewrite failed:', e instanceof Error ? e.message : e);
+    return text; // better an Urdu-script transcript than none
+  }
 }
 
 /** 768-dim embeddings (matches vector(768) in the schema). */

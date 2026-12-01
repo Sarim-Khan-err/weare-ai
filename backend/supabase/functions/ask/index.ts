@@ -98,7 +98,7 @@ Rules:
 - Name people and say who said what when the moments show it.
 - Cite the moments you used inline as [M1], [M2].
 - Times: the user's timezone is ${timezone}; "now" is ${fmt(new Date().toISOString())}.
-- Reply in the language the user asked in (English or Urdu/Roman Urdu).
+- Reply in English. Only if the user wrote in Roman Urdu, reply in Roman Urdu. Never use Urdu (Arabic) script.
 - Never invent people, promises, dates or facts.`,
       prompt: `${convo ? `Conversation so far:\n${convo}\n\n` : ''}Moments:\n${context}\n\nUser asks: ${question}`,
     });

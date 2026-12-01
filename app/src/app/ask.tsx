@@ -25,15 +25,18 @@ export default function Ask() {
   const [busy, setBusy] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  // Voice ask: tap mic to start, tap again to stop -> Whisper -> sent as a normal question.
+  // Voice ask: tap mic, speak, tap stop -> Whisper -> text lands in the box to review/edit -> user sends.
   const [transcribing, setTranscribing] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const rec = useRecorder(async (uri) => {
     setTranscribing(true);
     try {
       const text = await transcribeQuestion(uri);
-      if (text) await send(text);
-      else setVoiceError('I didn’t catch that. Try again a little closer.');
+      if (text) {
+        setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+        setTimeout(() => inputRef.current?.focus(), 0);
+      } else setVoiceError('I didn’t catch that. Try again a little closer.');
     } catch (e) {
       setVoiceError(e instanceof Error ? e.message : 'Could not hear the question.');
     } finally {
@@ -135,6 +138,9 @@ export default function Ask() {
               </View>
             ) : (
               <TextInput
+                ref={inputRef}
+                multiline
+                submitBehavior="submit"
                 value={input}
                 onChangeText={setInput}
                 onSubmitEditing={() => send(input)}
@@ -146,19 +152,22 @@ export default function Ask() {
               />
             )}
 
-            {input.trim() && !rec.isRecording ? (
-              <Pressable onPress={() => send(input)} disabled={busy} style={[s.send, busy && s.sendOff]}>
+            <Pressable
+              onPress={toggleMic}
+              disabled={busy || transcribing}
+              accessibilityLabel={rec.isRecording ? 'Stop recording' : 'Speak your question'}
+              style={[s.mic, rec.isRecording && s.micLive, (busy || transcribing) && s.sendOff]}>
+              {rec.isRecording ? <View style={s.stopSquare} /> : <MicGlyph />}
+            </Pressable>
+            {input.trim() && !rec.isRecording && !transcribing ? (
+              <Pressable
+                onPress={() => send(input)}
+                disabled={busy}
+                accessibilityLabel="Send"
+                style={[s.send, busy && s.sendOff]}>
                 <Text style={s.sendText}>↑</Text>
               </Pressable>
-            ) : (
-              <Pressable
-                onPress={toggleMic}
-                disabled={busy || transcribing}
-                accessibilityLabel={rec.isRecording ? 'Stop and ask' : 'Ask by voice'}
-                style={[s.mic, rec.isRecording && s.micLive, (busy || transcribing) && s.sendOff]}>
-                {rec.isRecording ? <View style={s.stopSquare} /> : <MicGlyph />}
-              </Pressable>
-            )}
+            ) : null}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -226,7 +235,7 @@ const s = StyleSheet.create({
     width: '100%', maxWidth: 620, flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: W.surface, borderRadius: 22, paddingLeft: 18, paddingRight: 6, paddingVertical: 6,
   },
-  input: { flex: 1, color: W.text, fontSize: 15, paddingVertical: 8 },
+  input: { flex: 1, color: W.text, fontSize: 15, paddingVertical: 8, maxHeight: 120 },
   send: { width: 36, height: 36, borderRadius: 18, backgroundColor: W.accent, alignItems: 'center', justifyContent: 'center' },
   sendOff: { opacity: 0.3 },
   sendText: { color: W.bg, fontSize: 18, fontWeight: '600' },
