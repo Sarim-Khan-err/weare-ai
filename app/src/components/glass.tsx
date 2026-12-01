@@ -91,7 +91,7 @@ export function Glass({
   return (
     <View style={[styles.glass, { borderRadius: radius }, style]}>
       {/* Decoration only: must never catch taps meant for inputs or buttons inside. */}
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.behind]}>
         <BlurView
           intensity={40}
           tint="light"
@@ -102,7 +102,7 @@ export function Glass({
       </View>
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: strong ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.5)' }]}
+        style={[StyleSheet.absoluteFill, styles.behind, { backgroundColor: strong ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.5)' }]}
       />
       {children}
     </View>
@@ -110,9 +110,11 @@ export function Glass({
 }
 
 const styles = StyleSheet.create({
+  behind: { zIndex: -1 },
   screen: { flex: 1, backgroundColor: W.bg },
   glass: {
     overflow: 'hidden',
+    zIndex: 0, // own stacking layer so the layers below stay inside the panel
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.85)',
   },

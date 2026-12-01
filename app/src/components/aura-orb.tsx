@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Animated, Easing, Platform, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
@@ -7,7 +7,8 @@ import { W } from '@/constants/weare';
 const native = Platform.OS !== 'web';
 
 /** A soft colour blob: a radial gradient that fades to nothing. */
-function Blob({ id, cx, cy, r, color, opacity = 1 }: { id: string; cx: number; cy: number; r: number; color: string; opacity?: number }) {
+function Blob({ id: rawId, uid, cx, cy, r, color, opacity = 1 }: { id: string; uid: string; cx: number; cy: number; r: number; color: string; opacity?: number }) {
+  const id = `${uid}-${rawId}`;
   return (
     <>
       <Defs>
@@ -27,6 +28,7 @@ function Blob({ id, cx, cy, r, color, opacity = 1 }: { id: string; cx: number; c
  * The fire drifts all the time; `active` makes it move faster, breathe and glow brighter.
  */
 export function AuraOrb({ size = 200, active = false, style }: { size?: number; active?: boolean; style?: ViewStyle }) {
+  const uid = useId().replace(/:/g, '');
   const [pulse] = useState(() => new Animated.Value(0));
   const [spin] = useState(() => new Animated.Value(0));
 
@@ -69,13 +71,13 @@ export function AuraOrb({ size = 200, active = false, style }: { size?: number; 
       <Animated.View style={{ position: 'absolute', inset: 0, opacity: haloOpacity, transform: [{ scale }] }}>
         <Svg width={size} height={size}>
           <Defs>
-            <RadialGradient id="halo" cx="50%" cy="54%" r="50%">
+            <RadialGradient id={`${uid}-halo`} cx="50%" cy="54%" r="50%">
               <Stop offset="0.4" stopColor={W.accent} stopOpacity="0.32" />
               <Stop offset="0.65" stopColor={W.glow} stopOpacity="0.4" />
               <Stop offset="1" stopColor={W.glow} stopOpacity="0" />
             </RadialGradient>
           </Defs>
-          <Circle cx={r} cy={r} r={r} fill="url(#halo)" />
+          <Circle cx={r} cy={r} r={r} fill={`url(#${uid}-halo)`} />
         </Svg>
       </Animated.View>
 
@@ -87,34 +89,34 @@ export function AuraOrb({ size = 200, active = false, style }: { size?: number; 
         {/* Fluid fire: two layers drifting in opposite directions */}
         <Animated.View style={{ position: 'absolute', inset: 0, transform: [{ rotate: rotA }] }}>
           <Svg width={d} height={d}>
-            <Blob id="amber" cx={s * 0.55} cy={s * 1.45} r={s * 0.95} color={W.amber} />
-            <Blob id="ember" cx={s * 1.5} cy={s * 1.1} r={s * 0.9} color={W.accent} />
-            <Blob id="char" cx={s * 0.7} cy={s * 0.45} r={s * 0.75} color="#D7261A" opacity={0.85} />
+            <Blob uid={uid} id="amber" cx={s * 0.55} cy={s * 1.45} r={s * 0.95} color={W.amber} />
+            <Blob uid={uid} id="ember" cx={s * 1.5} cy={s * 1.1} r={s * 0.9} color={W.accent} />
+            <Blob uid={uid} id="char" cx={s * 0.7} cy={s * 0.45} r={s * 0.75} color="#D7261A" opacity={0.85} />
           </Svg>
         </Animated.View>
         <Animated.View style={{ position: 'absolute', inset: 0, transform: [{ rotate: rotB }] }}>
           <Svg width={d} height={d}>
-            <Blob id="flame" cx={s * 1.35} cy={s * 0.5} r={s * 0.6} color={W.flame} opacity={0.8} />
-            <Blob id="light" cx={s * 0.9} cy={s * 1.55} r={s * 0.7} color="#FFE7C2" opacity={0.9} />
+            <Blob uid={uid} id="flame" cx={s * 1.35} cy={s * 0.5} r={s * 0.6} color={W.flame} opacity={0.8} />
+            <Blob uid={uid} id="light" cx={s * 0.9} cy={s * 1.55} r={s * 0.7} color="#FFE7C2" opacity={0.9} />
           </Svg>
         </Animated.View>
 
         {/* Frosted glass over the fire: milky veil, bright rim, specular highlight */}
         <Svg width={d} height={d} style={{ position: 'absolute' }}>
           <Defs>
-            <RadialGradient id="veil" cx="50%" cy="50%" r="50%">
+            <RadialGradient id={`${uid}-veil`} cx="50%" cy="50%" r="50%">
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.08" />
               <Stop offset="0.78" stopColor="#FFFFFF" stopOpacity="0.14" />
               <Stop offset="0.94" stopColor="#FFFFFF" stopOpacity="0.45" />
               <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0.85" />
             </RadialGradient>
-            <RadialGradient id="spec" cx="50%" cy="50%" r="50%">
+            <RadialGradient id={`${uid}-spec`} cx="50%" cy="50%" r="50%">
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.75" />
               <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
             </RadialGradient>
           </Defs>
-          <Circle cx={s} cy={s} r={s} fill="url(#veil)" />
-          <Ellipse cx={s * 0.68} cy={s * 0.42} rx={s * 0.42} ry={s * 0.2} fill="url(#spec)" />
+          <Circle cx={s} cy={s} r={s} fill={`url(#${uid}-veil)`} />
+          <Ellipse cx={s * 0.68} cy={s * 0.42} rx={s * 0.42} ry={s * 0.2} fill={`url(#${uid}-spec)`} />
           <Circle cx={s} cy={s} r={s - 0.75} fill="none" stroke="#FFFFFF" strokeOpacity={0.9} strokeWidth={1.5} />
         </Svg>
       </Animated.View>

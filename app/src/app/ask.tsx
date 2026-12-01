@@ -17,7 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/components/side-drawer';
 import { AuraOrb } from '@/components/aura-orb';
 import { Glass, GlassScreen } from '@/components/glass';
-import { emberGlow, W } from '@/constants/weare';
+import { emberGlow, softShadow, W } from '@/constants/weare';
 import {
   askMemory,
   deleteChat,
@@ -436,10 +436,11 @@ const s = StyleSheet.create({
   composerWrap: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 96, alignItems: 'center' },
   composer: {
     width: '100%', maxWidth: 680, borderRadius: 28,
+    borderColor: W.line, ...softShadow,
     paddingHorizontal: 18, paddingTop: 14, paddingBottom: 10, gap: 6,
   },
   composerLive: { borderColor: W.glow },
-  input: { color: W.text, fontSize: 16, minHeight: 24, maxHeight: 160, paddingVertical: 2 },
+  input: { color: W.text, fontSize: 16, minHeight: 24, maxHeight: 160, paddingVertical: 2, outlineWidth: 0 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mic: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   micLive: { backgroundColor: W.flame },
