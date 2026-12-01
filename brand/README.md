@@ -4,7 +4,7 @@ Source: the 17 images in `references/`. This is the single source of truth for t
 
 ## Feeling
 
-Warm, soft, light, calm. **Mostly warm white**, lit from within by **fire**: glowing orange and amber, with a whisper of magenta/violet at the edges. Dark ink is used for contrast and the main actions. Nothing loud: one glow per screen.
+Warm, soft, light, calm. **Mostly warm white**, lit from within by **fire**: glowing ember, amber and flame. No purple, pink or blue anywhere. Dark ink is used for contrast and the main actions. Nothing loud: one glow per screen.
 
 ## Palette
 
@@ -20,13 +20,12 @@ Warm, soft, light, calm. **Mostly warm white**, lit from within by **fire**: glo
 | `flame` | `#FF4A1C` | Recording / live | Recharge |
 | `glow` | `#FDDDAD` | Soft halos, selected backgrounds | Aura gradient |
 | `char` | `#421D0E` | Deep end of fire gradients | Biological age |
-| `aura` | `#D35BE0` → `#7A3FD1` | Only at the edge of gradients | Unlicensed orb |
 
-**Fire gradient** (orbs, hero): `glow → amber → ember → flame`, edged with `aura`.
+**Fire gradient** (orbs, hero): `glow → amber → ember → flame`, with `char` for depth.
 
 ## Signature elements
 
-- **Aura orb** — soft, blurred fire sphere (orange core, peach halo, a magenta/violet rim). The app's "listening" symbol; breathes while recording.
+- **Aura orb** — a frosted glass sphere holding slow, fluid fire (ember, amber, flame, char, peach light), with a milky veil, bright white rim, top-left highlight and an ember glow around it. The fire always drifts; while recording it swirls faster, breathes and glows brighter. Used for the app icon, splash and site hero.
 - **Pills & soft cards** — everything rounded: pill buttons and chips, cards with 24px+ radius, hairline borders, very soft warm shadows.
 - **Dot-matrix numbers** — big stats and timers in dot digits (like "16.2", "25").
 - **Glow on focus** — active inputs get a warm orange halo (Tactile search).
@@ -42,4 +41,4 @@ System sans (SF / Roboto / Segoe), light weights for big text (200–300), regul
 - Do keep backgrounds warm white; let colour come from glow, not fills.
 - Do use one fire accent per view.
 - Don't use pure grey or cool blue; don't use teal (old palette).
-- Don't put magenta/violet on text or buttons; it only lives inside gradients.
+- Don't use purple, pink or blue, even inside gradients.

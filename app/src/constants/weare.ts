@@ -15,8 +15,6 @@ export const W = {
   flame: '#FF4A1C', // recording / live
   glow: '#FDDDAD', // soft halos, selected backgrounds
   char: '#421D0E',
-  auraPink: '#D35BE0', // gradient edges only
-  auraViolet: '#7A3FD1',
   onAccent: '#FFFFFF', // text/icons on ember or ink
   danger: '#D93A2B',
   mono: Platform.select({ ios: 'Menlo', default: 'monospace' }),
