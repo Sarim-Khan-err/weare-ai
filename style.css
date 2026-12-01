@@ -79,7 +79,7 @@ nav.links a.pill:hover { background: #2c231c; }
   background:
     radial-gradient(circle at 28% 72%, var(--amber) 0, rgba(232, 142, 50, 0) 48%),
     radial-gradient(circle at 75% 55%, var(--ember) 0, rgba(242, 106, 27, 0) 46%),
-    radial-gradient(circle at 35% 22%, rgba(66, 29, 14, 0.85) 0, rgba(66, 29, 14, 0) 40%);
+    radial-gradient(circle at 35% 22%, rgba(215, 38, 26, 0.85) 0, rgba(215, 38, 26, 0) 40%);
 }
 .orb .fire.b {
   background:
