@@ -22,17 +22,17 @@ const BLOBS: Record<Light, { cx: string; cy: string; r: string; color: string; o
   center: [
     { cx: '50%', cy: '40%', r: '45%', color: W.glow, opacity: 0.7 },
     { cx: '35%', cy: '55%', r: '28%', color: W.amber, opacity: 0.16 },
-    { cx: '68%', cy: '30%', r: '22%', color: W.auraPink, opacity: 0.08 },
+    { cx: '68%', cy: '30%', r: '22%', color: W.flame, opacity: 0.06 },
   ],
   top: [
     { cx: '95%', cy: '0%', r: '50%', color: W.amber, opacity: 0.28 },
     { cx: '70%', cy: '5%', r: '45%', color: W.glow, opacity: 0.6 },
-    { cx: '100%', cy: '30%', r: '25%', color: W.auraPink, opacity: 0.07 },
+    { cx: '100%', cy: '30%', r: '25%', color: W.flame, opacity: 0.05 },
   ],
   bottom: [
     { cx: '50%', cy: '100%', r: '45%', color: W.accent, opacity: 0.16 },
     { cx: '25%', cy: '90%', r: '40%', color: W.glow, opacity: 0.6 },
-    { cx: '85%', cy: '95%', r: '28%', color: W.auraViolet, opacity: 0.06 },
+    { cx: '85%', cy: '95%', r: '28%', color: W.flame, opacity: 0.05 },
   ],
   corner: [
     { cx: '0%', cy: '0%', r: '45%', color: W.glow, opacity: 0.55 },
