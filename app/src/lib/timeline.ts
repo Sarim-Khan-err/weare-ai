@@ -2,7 +2,14 @@ import { supabase } from '@/lib/supabase';
 
 export type MemoryKind = 'task' | 'idea' | 'person' | 'topic' | 'event';
 
-export type Memory = { id: string; kind: MemoryKind; title: string; details: string | null; due_at: string | null };
+export type Memory = {
+  id: string;
+  kind: MemoryKind;
+  title: string;
+  details: string | null;
+  due_at: string | null;
+  done: boolean;
+};
 
 export type DaySegment = {
   id: string;
@@ -22,11 +29,17 @@ export async function loadDay(day: Date): Promise<DaySegment[]> {
 
   const { data, error } = await supabase
     .from('segments')
-    .select('id, started_at, status, summary, transcript, memories(id, kind, title, details, due_at)')
+    .select('id, started_at, status, summary, transcript, memories(id, kind, title, details, due_at, done)')
     .gte('started_at', start.toISOString())
     .lt('started_at', end.toISOString())
     .order('started_at', { ascending: false });
 
   if (error) throw error;
   return (data ?? []) as DaySegment[];
+}
+
+/** Tick or untick a task/event. RLS ensures users can only change their own memories. */
+export async function setDone(memoryId: string, done: boolean) {
+  const { error } = await supabase.from('memories').update({ done }).eq('id', memoryId);
+  if (error) throw error;
 }

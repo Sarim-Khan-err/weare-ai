@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { W } from '@/constants/weare';
@@ -35,12 +35,24 @@ export default function Settings() {
           <Text style={s.cardTitle}>{session?.user.email ?? 'Not signed in'}</Text>
           <Text style={s.hint}>{isSupabaseConfigured ? 'Synced to your private memory.' : 'Backend not configured. Add app/.env.'}</Text>
         </View>
-        <Pressable onPress={signOut} style={s.card}>
+        <Pressable onPress={() => confirmSignOut(signOut)} style={s.card}>
           <Text style={[s.cardTitle, { color: '#E5484D' }]}>Sign out</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+/** Standard confirm-before-sign-out. Alert is a no-op on web, so use the browser's confirm there. */
+function confirmSignOut(signOut: () => void) {
+  if (Platform.OS === 'web') {
+    if (window.confirm('Sign out of Weare?')) signOut();
+    return;
+  }
+  Alert.alert('Sign out?', 'Your memories stay safe in your account.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Sign out', style: 'destructive', onPress: signOut },
+  ]);
 }
 
 const s = StyleSheet.create({

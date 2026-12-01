@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { W } from '@/constants/weare';
 import { processSegment } from '@/lib/segments';
 import { mergePeople } from '@/lib/names';
-import { loadDay, type DaySegment, type Memory } from '@/lib/timeline';
+import { loadDay, setDone, type DaySegment, type Memory } from '@/lib/timeline';
 
 export default function Today() {
   const [segments, setSegments] = useState<DaySegment[]>([]);
@@ -51,8 +51,18 @@ export default function Today() {
     refresh();
   };
 
+  // Tick/untick instantly, save in the background, roll back if the save fails.
+  const patchDone = (id: string, done: boolean) =>
+    setSegments((all) =>
+      all.map((seg) => ({ ...seg, memories: seg.memories.map((m) => (m.id === id ? { ...m, done } : m)) })),
+    );
+  const toggle = (id: string, done: boolean) => {
+    patchDone(id, done);
+    setDone(id, done).catch(() => patchDone(id, !done));
+  };
+
   const memories = segments.flatMap((s) => s.memories);
-  const todo = memories.filter((m) => m.kind === 'task' || m.kind === 'event').length;
+  const todo = memories.filter((m) => (m.kind === 'task' || m.kind === 'event') && !m.done).length;
   const people = mergePeople(memories.filter((m) => m.kind === 'person')).length;
 
   return (
@@ -88,7 +98,7 @@ export default function Today() {
           )}
 
           {segments.map((seg) => (
-            <Moment key={seg.id} seg={seg} onRetry={() => retry(seg.id)} />
+            <Moment key={seg.id} seg={seg} onRetry={() => retry(seg.id)} onToggle={toggle} />
           ))}
         </View>
       </ScrollView>
@@ -105,7 +115,15 @@ function Stat({ value, label }: { value: number; label: string }) {
   );
 }
 
-function Moment({ seg, onRetry }: { seg: DaySegment; onRetry: () => void }) {
+function Moment({
+  seg,
+  onRetry,
+  onToggle,
+}: {
+  seg: DaySegment;
+  onRetry: () => void;
+  onToggle: (memoryId: string, done: boolean) => void;
+}) {
   const time = new Date(seg.started_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const by = (k: Memory['kind']) => seg.memories.filter((m) => m.kind === k);
   const todos = [...by('task'), ...by('event')];
@@ -127,15 +145,23 @@ function Moment({ seg, onRetry }: { seg: DaySegment; onRetry: () => void }) {
             <Text style={s.summary}>{seg.summary || seg.transcript || 'Nothing worth remembering.'}</Text>
 
             {todos.map((m) => (
-              <View key={m.id} style={s.line}>
-                <View style={s.checkbox} />
-                <Text style={s.lineText}>{m.title}</Text>
+              <Pressable
+                key={m.id}
+                onPress={() => onToggle(m.id, !m.done)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: m.done }}
+                hitSlop={6}
+                style={s.line}>
+                <View style={[s.checkbox, m.done && s.checkboxOn]}>
+                  {m.done && <Text style={s.check}>✓</Text>}
+                </View>
+                <Text style={[s.lineText, m.done && s.lineDone]}>{m.title}</Text>
                 {m.due_at && (
                   <Text style={s.due}>
                     {new Date(m.due_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
                   </Text>
                 )}
-              </View>
+              </Pressable>
             ))}
 
             {ideas.map((m) => (
@@ -202,7 +228,13 @@ const s = StyleSheet.create({
 
   line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   lineText: { color: W.text, fontSize: 14, flex: 1, lineHeight: 20 },
-  checkbox: { width: 16, height: 16, borderRadius: 5, borderWidth: 1.5, borderColor: W.muted },
+  checkbox: {
+    width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderColor: W.muted,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  checkboxOn: { backgroundColor: W.accent, borderColor: W.accent },
+  check: { color: W.bg, fontSize: 12, fontWeight: '700', lineHeight: 14 },
+  lineDone: { color: W.muted, textDecorationLine: 'line-through' },
   due: { color: W.accent, fontFamily: W.mono, fontSize: 11 },
   ideaMark: { color: W.accent, fontSize: 13, width: 16, textAlign: 'center' },
 
