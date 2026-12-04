@@ -1,16 +1,18 @@
 // Supabase Edge Function: process-segment
 // POST { segment_id } with the user's auth header.
-// audio -> Whisper (Groq) -> transcript -> Gemini extraction + embeddings -> rows -> delete audio.
+// audio -> Gemini listens (speakers, who to, setting, separate conversations); Whisper if Gemini fails
+// -> extraction + embeddings -> rows -> delete audio.
 //
 // Secrets and model overrides: see ../_shared/ai.ts.
 // SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { cors, embed, generate, json, transcribe } from '../_shared/ai.ts';
+import { cors, embed, generate, json, listen, scriptOf, transcribe, type Heard } from '../_shared/ai.ts';
 
 type Extracted = {
   summary: string;
+  side: { id: number; summary: string }[];
   items: { kind: 'task' | 'idea' | 'person' | 'topic' | 'event'; title: string; details?: string; due_at?: string | null }[];
 };
 
@@ -30,7 +32,7 @@ Deno.serve(async (req) => {
     ({ segment_id: segmentId } = await req.json());
     const { data: seg, error: segErr } = await admin
       .from('segments')
-      .select('id, user_id, audio_path, started_at, status, transcript')
+      .select('id, user_id, audio_path, started_at, status, transcript, speaker_labels, scene, threads')
       .eq('id', segmentId)
       .single();
     if (segErr || !seg || seg.user_id !== userId) return json({ error: 'Segment not found' }, 404);
@@ -50,12 +52,24 @@ Deno.serve(async (req) => {
       return json({ error: 'Already processing' }, 409);
     }
 
-    // 2. Transcribe (reuse an earlier transcript when retrying a failed run).
+    // 2. Listen (reuse earlier results when retrying a failed run).
     let transcript: string = seg.transcript ?? '';
+    let heard: Heard | null = seg.speaker_labels
+      ? { utterances: seg.speaker_labels, scene: seg.scene ?? { kind: 'other', place: '', note: '' }, threads: seg.threads ?? [] }
+      : null;
     if (!transcript) {
       const { data: audio, error: dlErr } = await admin.storage.from('audio').download(seg.audio_path!);
       if (dlErr || !audio) throw new Error(`Download failed: ${dlErr?.message}`);
-      transcript = await transcribe(audio, seg.audio_path!.split('/').pop()!);
+      const name = seg.audio_path!.split('/').pop()!;
+      try {
+        heard = await listen(audio, name);
+        transcript = scriptOf(heard.utterances);
+      } catch (e) {
+        // Gemini busy or over its free limit: plain text without speakers is better than nothing.
+        console.warn('listen failed, using whisper', seg.id, e instanceof Error ? e.message : e);
+        heard = null;
+        transcript = await transcribe(audio, name);
+      }
     }
 
     // Silence or noise: Whisper often returns a stray word or two ("Okay.", "Thank you.")
@@ -66,10 +80,16 @@ Deno.serve(async (req) => {
       return json({ ok: true, empty: true });
     }
 
-    await admin.from('segments').update({ status: 'transcribed', transcript }).eq('id', seg.id);
+    await admin
+      .from('segments')
+      .update({
+        status: 'transcribed', transcript,
+        speaker_labels: heard?.utterances ?? null, scene: heard?.scene ?? null, threads: heard?.threads ?? null,
+      })
+      .eq('id', seg.id);
 
     // 3. Understand.
-    const extracted = await extract(transcript, seg.started_at);
+    const extracted = await extract(transcript, seg.started_at, heard);
 
     // Embeddings power search (week 3). If the provider is busy, save the memory anyway
     // with null vectors; they can be backfilled later.
@@ -105,7 +125,12 @@ Deno.serve(async (req) => {
     if (seg.audio_path) await admin.storage.from('audio').remove([seg.audio_path]);
     await admin
       .from('segments')
-      .update({ status: 'extracted', embedding: segEmbedding, audio_path: null, summary: extracted.summary })
+      .update({
+        status: 'extracted', embedding: segEmbedding, audio_path: null, summary: extracted.summary,
+        threads: heard?.threads.length
+          ? heard.threads.map((t) => ({ ...t, summary: t.main ? extracted.summary : extracted.side.find((x) => x.id === t.id)?.summary ?? '' }))
+          : null,
+      })
       .eq('id', seg.id);
 
     return json({ ok: true, items: extracted.items.length });
@@ -117,41 +142,58 @@ Deno.serve(async (req) => {
   }
 });
 
-async function extract(transcript: string, startedAt: string): Promise<Extracted> {
-  const prompt = `You are the memory of the person speaking. The recording started at ${startedAt}.
+async function extract(transcript: string, startedAt: string, heard: Heard | null): Promise<Extracted> {
+  const side = heard?.threads.filter((t) => !t.main) ?? [];
+  const main = heard?.threads.find((t) => t.main);
+  const context = heard
+    ? `Setting: ${heard.scene.kind}${heard.scene.place ? ` in a ${heard.scene.place}` : ''}${heard.scene.note ? ` (${heard.scene.note})` : ''}.
+Each line is "Speaker → who it was said to: words". Lines are grouped into conversations:
+- main (thread ${main?.id ?? 0}): ${main?.title ?? 'Main'}
+${side.map((t) => `- side (thread ${t.id}): ${t.title}`).join('\n')}
+The transcript below lists lines in order with [thread N] tags.`
+    : 'Speakers were not separated in this transcript. Do not guess who said what.';
+  const tagged = heard
+    ? heard.utterances.map((u) => `[thread ${u.thread}] ${u.speaker}${u.to !== 'unknown' ? ` → ${u.to}` : ''}: ${u.text}`).join('\n')
+    : transcript;
+
+  const prompt = `You are the memory of the phone's owner. The recording started at ${startedAt}.
+${context}
 Speech may mix Urdu and English. Write everything in clear English.
-From the transcript, return:
-- summary: 1-2 short sentences (max 35 words) a person would write in their own journal. Plain, specific, no filler
-  like "The team discussed". When you can tell who said something, name them: "Shahzad suggested Urdu summaries;
-  Othman wants both dark and light modes." If speakers can't be told apart, don't guess.
-- items: only what is worth remembering later. Quality over quantity: usually 2-5 items, never more than 6.
+Return:
+- summary: the MAIN conversation only, 1-2 short sentences (max 35 words), as the owner would journal it. Plain,
+  specific, no filler. Name who said what when known ("The teacher explained recursion; the quiz is on Friday.").
+  Never mix side talk into this summary.
+- side: for each side conversation, {id, summary} with one sentence (max 20 words) of what was said and by whom.
+- items: only what is worth remembering later, from any conversation. Usually 2-5, never more than 6.
   task: something someone promised or needs to do. Title starts with a verb ("Send Ali the deck").
-  event: a meeting, deadline or plan with a time.
+  event: a meeting, deadline, exam or plan with a time.
   idea: a new idea or suggestion. Title is the idea itself, under 8 words.
-  person: each person ONCE, even if their name is spelled or pronounced differently (Shahzad/Shehzad = one person).
-          title = their name only. details = what THEY said or asked for, in their voice's substance,
-          under 12 words ("Suggested adding Urdu summaries"). Combine everything one person said into that one item.
-  topic: at most ONE, 1-3 words, only if the conversation had a clear subject not already covered.
+  person: each NAMED person ONCE (Shahzad/Shehzad = one). title = their name or role ("Teacher"); never
+          "Speaker 1". details = what THEY said or asked for, under 12 words.
+  topic: at most ONE, 1-3 words: the subject of the main conversation.
 Rules:
-- Each idea/task appears once. Who said it lives in the person item, not repeated as extra items.
-- details: under 15 words, or omit. Do not restate the title.
+- Each idea/task appears once. details under 15 words, or omit. Do not restate the title.
 - For tasks and events with a known time, set due_at as ISO 8601; otherwise null.
 - Return an empty items list if nothing is worth remembering. Never invent anything.
 
 Transcript:
-"""${transcript}"""`;
+"""${tagged}"""`;
 
   const text = await generate({ prompt, system: EXTRACT_SHAPE, schema: EXTRACT_SCHEMA });
   return normalize(JSON.parse(text));
 }
 
 const EXTRACT_SHAPE =
-  'Reply with JSON only, shaped exactly as {"summary": string, "items": [{"kind": "task"|"idea"|"person"|"topic"|"event", "title": string, "details": string, "due_at": string|null}]}.';
+  'Reply with JSON only, shaped exactly as {"summary": string, "side": [{"id": number, "summary": string}], "items": [{"kind": "task"|"idea"|"person"|"topic"|"event", "title": string, "details": string, "due_at": string|null}]}.';
 
 const EXTRACT_SCHEMA = {
   type: 'OBJECT',
   properties: {
     summary: { type: 'STRING' },
+    side: {
+      type: 'ARRAY',
+      items: { type: 'OBJECT', properties: { id: { type: 'INTEGER' }, summary: { type: 'STRING' } }, required: ['id', 'summary'] },
+    },
     items: {
       type: 'ARRAY',
       items: {
@@ -187,7 +229,10 @@ function normalize(parsed: Partial<Extracted>): Extracted {
       twin.details = twin.details ? `${twin.details}; ${item.details}` : item.details;
     }
   }
-  return { summary: typeof parsed.summary === 'string' ? parsed.summary.trim() : '', items };
+  const side = (Array.isArray(parsed.side) ? parsed.side : [])
+    .filter((x) => x && Number.isInteger(x.id) && typeof x.summary === 'string' && x.summary.trim())
+    .map((x) => ({ id: x.id, summary: x.summary.trim() }));
+  return { summary: typeof parsed.summary === 'string' ? parsed.summary.trim() : '', side, items };
 }
 
 const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');

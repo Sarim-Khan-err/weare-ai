@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Conversation, sceneLabel, SideTalk } from '@/components/conversation';
 import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/components/side-drawer';
 import { DotNumber } from '@/components/dot-number';
 import { FireGlow } from '@/components/fire-glow';
@@ -300,12 +301,14 @@ function Moment({
   const ideas = by('idea');
   const people = mergePeople(by('person'));
   const topic = by('topic')[0];
+  const scene = sceneLabel(seg);
 
   return (
     <View style={s.moment}>
       <View style={s.metaRow}>
         <View style={[s.dot, seg.status === 'failed' && s.dotFailed]} />
         <Text style={s.time}>{time}</Text>
+        {scene && <Text style={s.scene}>{scene}</Text>}
         {topic && <Text style={s.topic}>{topic.title.toUpperCase()}</Text>}
       </View>
 
@@ -313,6 +316,7 @@ function Moment({
         {seg.status === 'extracted' ? (
           <>
             <Text style={s.summary}>{seg.summary || seg.transcript || 'Nothing worth remembering.'}</Text>
+            <SideTalk seg={seg} />
 
             {todos.map((m) => (
               <Pressable
@@ -356,6 +360,8 @@ function Moment({
                 ))}
               </View>
             )}
+
+            <Conversation seg={seg} />
           </>
         ) : seg.status === 'failed' ? (
           <Pressable onPress={onRetry}>
@@ -393,6 +399,7 @@ const s = StyleSheet.create({
     borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden',
   },
 
+  scene: { color: W.muted, fontFamily: W.mono, fontSize: 9, letterSpacing: 1 },
   card: { padding: 20, gap: 14 },
   summary: { color: W.text, fontSize: 17, lineHeight: 25, fontWeight: '300' },
 

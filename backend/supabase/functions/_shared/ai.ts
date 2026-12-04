@@ -1,3 +1,5 @@
+import { encodeBase64 } from "jsr:@std/encoding@1/base64";
+
 // Shared AI + HTTP helpers for Weare AI edge functions.
 //
 // Secrets: GROQ_API_KEY, GEMINI_API_KEY.
@@ -295,4 +297,132 @@ async function generateGroq({ prompt, system, schema, temperature = 0.2 }: Gener
   const text = (await res.json()).choices?.[0]?.message?.content;
   if (typeof text !== 'string') throw new Error('Groq returned no text');
   return text;
+}
+
+// ---- Listening: speakers, who they talk to, the setting, and separate conversations.
+
+export type Utterance = { speaker: string; to: string; text: string; at: string; thread: number };
+export type Thread = { id: number; title: string; main: boolean };
+export type Scene = { kind: string; place: string; note: string };
+export type Heard = { scene: Scene; threads: Thread[]; utterances: Utterance[] };
+
+const SCENES = ['lecture', 'conversation', 'meeting', 'call', 'media', 'alone', 'other'];
+
+const LISTEN_PROMPT = `Listen to this recording from a phone that the owner carries all day. Work out who is speaking,
+to whom, where this is, and which separate conversations are happening.
+
+Speakers:
+- Give each distinct voice one stable label. Use a real name only if someone is called by it in the recording
+  ("Ali, pass the notes" -> the person who answers or is addressed is Ali). Otherwise "Speaker 1", "Speaker 2"...
+- In a lecture or class, the person teaching is "Teacher" (or "Teacher (Name)" once their name is heard).
+- Never merge two voices into one label. If unsure whether two lines are the same voice, keep them separate.
+
+to: who the line is said to: "everyone" (a class or group), a speaker label, or "unknown".
+
+Threads (conversations): the main thing happening is thread 0 (e.g. the lecture). Side talk that is not part of it,
+like friends whispering during class, is its own thread (1, 2...). A thread has a short title (max 6 words).
+
+scene.kind: one of ${SCENES.join(', ')}. scene.place: where it seems to be, short ("classroom", "car", "cafe"),
+or "" if unclear. scene.note: anything about the surroundings worth remembering, under 12 words, or "".
+
+Text rules: write each line as spoken, in Latin script only. English stays English; Urdu is written as Roman Urdu
+("theek hai, kal milte hain"). Never use Urdu/Arabic script. Skip noise, music lyrics and filler. "at" is mm:ss.
+If nobody speaks, return empty utterances.`;
+
+const LISTEN_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    scene: {
+      type: 'OBJECT',
+      properties: { kind: { type: 'STRING', enum: SCENES }, place: { type: 'STRING' }, note: { type: 'STRING' } },
+      required: ['kind', 'place', 'note'],
+    },
+    threads: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: { id: { type: 'INTEGER' }, title: { type: 'STRING' } },
+        required: ['id', 'title'],
+      },
+    },
+    utterances: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          at: { type: 'STRING' },
+          speaker: { type: 'STRING' },
+          to: { type: 'STRING' },
+          thread: { type: 'INTEGER' },
+          text: { type: 'STRING' },
+        },
+        required: ['at', 'speaker', 'to', 'thread', 'text'],
+      },
+    },
+  },
+  required: ['scene', 'threads', 'utterances'],
+};
+
+const AUDIO_TYPES: Record<string, string> = {
+  m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', webm: 'audio/webm', ogg: 'audio/ogg',
+  mp3: 'audio/mp3', wav: 'audio/wav', flac: 'audio/flac', '3gp': 'audio/3gpp',
+};
+
+/**
+ * Gemini hears the audio itself (not just text), so it can tell voices apart, see who is talking to whom,
+ * and separate side conversations from the main one. Throws on failure; callers fall back to Whisper.
+ */
+export async function listen(audio: Blob, filename: string): Promise<Heard> {
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  const mimeType = AUDIO_TYPES[ext] ?? (audio.type || 'audio/mp4');
+  const data = encodeBase64(new Uint8Array(await audio.arrayBuffer()));
+  const res = await fetchRetry(
+    `${GEMINI}/${GEMINI_MODEL}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...geminiAuth() },
+      body: JSON.stringify({
+        contents: [{ parts: [{ inlineData: { mimeType, data } }, { text: LISTEN_PROMPT }] }],
+        generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: LISTEN_SCHEMA },
+      }),
+    },
+    2,
+    100_000,
+  );
+  if (!res.ok) throw new Error(`Gemini listen ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const text = (await res.json()).candidates?.[0]?.content?.parts?.[0]?.text;
+  if (typeof text !== 'string') throw new Error('Gemini listen returned no text');
+  return cleanHeard(JSON.parse(text));
+}
+
+export function cleanHeard(raw: Partial<Heard>): Heard {
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const scene = raw.scene ?? ({} as Scene);
+  const utterances = (Array.isArray(raw.utterances) ? raw.utterances : [])
+    .map((u) => ({
+      at: str(u?.at),
+      speaker: str(u?.speaker) || 'Someone',
+      to: str(u?.to) || 'unknown',
+      thread: Number.isInteger(u?.thread) && u.thread >= 0 ? u.thread : 0,
+      text: str(u?.text),
+    }))
+    .filter((u) => u.text && !hasNonLatinScript(u.text));
+  const used = new Set(utterances.map((u) => u.thread));
+  const titles = new Map((Array.isArray(raw.threads) ? raw.threads : []).map((t) => [t?.id, str(t?.title)]));
+  // The thread with the most lines is the main one, whatever number the model gave it.
+  const counts = [...used].map((id) => [id, utterances.filter((u) => u.thread === id).length] as const);
+  const mainId = counts.sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+  const threads = [...used].sort((a, b) => a - b).map((id) => ({
+    id, title: titles.get(id) || (id === mainId ? 'Main' : 'Side talk'), main: id === mainId,
+  }));
+  return {
+    scene: { kind: SCENES.includes(str(scene.kind)) ? str(scene.kind) : 'other', place: str(scene.place), note: str(scene.note) },
+    threads,
+    utterances,
+  };
+}
+
+/** "Teacher → everyone: ..." lines: readable for people, search and the extraction model. */
+export function scriptOf(utterances: Utterance[]): string {
+  return utterances.map((u) => `${u.speaker}${u.to && u.to !== 'unknown' ? ` → ${u.to}` : ''}: ${u.text}`).join('\n');
 }

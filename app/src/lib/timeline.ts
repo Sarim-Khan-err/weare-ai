@@ -20,8 +20,16 @@ export type DaySegment = {
   status: 'uploaded' | 'transcribing' | 'transcribed' | 'extracted' | 'failed';
   summary: string | null;
   transcript: string | null;
+  /** Lines with speakers, when Gemini could tell voices apart. */
+  speaker_labels: Line[] | null;
+  scene: Scene | null;
+  threads: Thread[] | null;
   memories: Memory[];
 };
+
+export type Line = { at: string; speaker: string; to: string; thread: number; text: string };
+export type Scene = { kind: string; place: string; note: string };
+export type Thread = { id: number; title: string; main: boolean; summary?: string };
 
 /** All segments (with their memories) that started on the given local day, newest first. */
 export async function loadDay(day: Date): Promise<DaySegment[]> {
@@ -32,7 +40,7 @@ export async function loadDay(day: Date): Promise<DaySegment[]> {
 
   const { data, error } = await supabase
     .from('segments')
-    .select('id, started_at, status, summary, transcript, memories(id, kind, title, details, due_at, done)')
+    .select('id, started_at, status, summary, transcript, speaker_labels, scene, threads, memories(id, kind, title, details, due_at, done)')
     .gte('started_at', start.toISOString())
     .lt('started_at', end.toISOString())
     .order('started_at', { ascending: false });
