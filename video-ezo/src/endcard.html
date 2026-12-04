@@ -1,0 +1,36 @@
+<template>
+  <style>
+    /*SHARED*/
+    #en-aura { width: 900px; height: 800px; left: 510px; top: 20px; }
+    #en-tile { left: 760px; top: 110px; width: 400px; height: 400px; }
+    #en-orb { left: 785px; top: 135px; width: 350px; height: 350px; }
+    #en-word { position: absolute; left: 0; right: 0; top: 540px; text-align: center; font-size: 170px; }
+    #en-tag { position: absolute; left: 0; right: 0; top: 750px; text-align: center; font-size: 56px; font-weight: 300; letter-spacing: -0.03em; }
+    #en-tag b { color: #F26A1B; font-weight: 400; }
+    #en-l1 { position: absolute; left: 160px; top: 90px; } #en-l2 { position: absolute; right: 160px; top: 90px; }
+    #en-foot { position: absolute; left: 0; right: 0; top: 880px; text-align: center; font-size: 28px; color: #8C817A; }
+  </style>
+  <div id="root" data-composition-id="endcard" data-width="1920" data-height="1080">
+    <div class="warm" style="width:1600px;height:1600px;left:160px;top:-300px"></div>
+    <div id="en-aura" class="aura"></div><div id="en-tile" class="glass"></div>
+    <div id="en-orb" class="orb"><!--ORB--></div>
+    <div id="en-word" class="word">ezo</div>
+    <div id="en-l1" class="label">Ezo AI</div><div id="en-l2" class="label">Physical AI · 2026</div>
+    <div id="en-tag"><span id="en-a">Your day, remembered.</span> <b id="en-b">And done.</b></div>
+    <div id="en-foot">Android app today · Ezo band in development</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.to('.fa', { rotation: 360, duration: 22, ease: 'none' }, 0);
+    tl.to('.fb', { rotation: -360, duration: 22, ease: 'none' }, 0);
+    tl.fromTo('#en-aura', { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 1.2, ease: 'power2.out' }, 0);
+    tl.fromTo('#en-tile', { opacity: 0, y: 40, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.8, ease: 'power3.out' }, 0);
+    tl.fromTo('#en-orb', { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1, duration: 0.8, ease: 'power3.out' }, 0.2);
+    tl.fromTo('#en-word', { opacity: 0, y: 30, filter: 'blur(16px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.8, ease: 'power3.out' }, 0.7);
+    tl.fromTo(['#en-l1', '#en-l2'], { opacity: 0 }, { opacity: 1, duration: 0.5 }, 1.0);
+    tl.fromTo('#en-a', { opacity: 0 }, { opacity: 1, duration: 0.5 }, 1.6);
+    tl.fromTo('#en-b', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 3.6);
+    tl.fromTo('#en-foot', { opacity: 0 }, { opacity: 1, duration: 0.5 }, 4.4);
+    window.__timelines['endcard'] = tl;
+  </script>
+</template>

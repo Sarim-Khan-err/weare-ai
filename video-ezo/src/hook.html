@@ -1,0 +1,55 @@
+<template>
+  <style>
+    /*SHARED*/
+    #hook-lines { position: absolute; left: 160px; top: 250px; width: 1600px; }
+    .hl { position: absolute; left: 0; white-space: nowrap; }
+    #hook-wave { position: absolute; left: 160px; right: 160px; bottom: 150px; height: 160px; display: flex; align-items: center; gap: 8px; }
+    #hook-wave i { flex: 1; height: 100%; border-radius: 6px; background: linear-gradient(180deg,#FF4A1C,#F26A1B 50%,#FDDDAD); transform-origin: 50% 50%; }
+    #hook-gone span { display: inline-block; }
+  </style>
+  <div id="root" data-composition-id="hook" data-width="1920" data-height="1080">
+    <div class="warm" style="width:1400px;height:1400px;right:-500px;top:-600px"></div>
+    <div id="hook-lines">
+      <div id="hook-l1" class="hl disp">Your day runs on conversations</div>
+      <div id="hook-l2" class="hl disp" style="top:0">A board call</div>
+      <div id="hook-l3" class="hl disp" style="top:130px">A client meeting</div>
+      <div id="hook-l4" class="hl disp" style="top:260px">A promise made over chai</div>
+      <div id="hook-l5" class="hl disp">Every one ends with<br><span class="ember">something to do</span></div>
+      <div id="hook-gone" class="hl disp">By tomorrow, most of it is gone</div>
+    </div>
+    <div id="hook-wave"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Live waveform: bar heights are a pure function of timeline time (seek-safe).
+    const wave = document.querySelector('#hook-wave');
+    const N = 72;
+    for (let i = 0; i < N; i++) wave.appendChild(document.createElement('i'));
+    const bars = [...wave.children];
+    const level = { t: 0, amp: 1 };
+    const draw = () => bars.forEach((b, i) => {
+      const v = 0.12 + Math.abs(Math.sin(level.t * 3.1 + i * 0.47) * Math.sin(level.t * 1.7 + i * 0.13) + 0.35 * Math.sin(level.t * 5.3 + i * 0.9));
+      b.style.transform = `scaleY(${Math.max(0.04, Math.min(1, v * level.amp))})`;
+      b.style.opacity = 0.18 + 0.5 * Math.min(1, v);
+    });
+    tl.to(level, { t: 13.6, duration: 13.6, ease: 'none', onUpdate: draw }, 0);
+    tl.to(level, { amp: 0.05, duration: 2.2, ease: 'power2.in', onUpdate: draw }, 10.9);
+
+    const up = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, at);
+    const out = (sel, at) => tl.to(sel, { opacity: 0, y: -30, duration: 0.35, ease: 'power2.in' }, at);
+    tl.set('#hook-l1', { opacity: 1 }, 0);
+    out('#hook-l1', 2.3);
+    up('#hook-l2', 2.64); up('#hook-l3', 3.92); up('#hook-l4', 5.28);
+    tl.to('#hook-l2', { color: '#A89C93', duration: 0.4 }, 3.92);
+    tl.to('#hook-l3', { color: '#A89C93', duration: 0.4 }, 5.28);
+    tl.to(['#hook-l2', '#hook-l3', '#hook-l4'], { opacity: 0, y: -30, duration: 0.35, ease: 'power2.in', stagger: 0.05 }, 7.2);
+    up('#hook-l5', 7.6);
+    out('#hook-l5', 10.25);
+    // "gone": the line arrives, then dissolves letter by letter
+    const g = document.querySelector('#hook-gone');
+    g.innerHTML = g.textContent.split('').map((c) => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+    up('#hook-gone', 10.6);
+    tl.to('#hook-gone span', { opacity: 0, filter: 'blur(14px)', y: -18, duration: 0.6, ease: 'power2.in', stagger: { each: 0.03, from: 'end' } }, 12.2);
+    window.__timelines['hook'] = tl;
+  </script>
+</template>

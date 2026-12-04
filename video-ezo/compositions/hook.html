@@ -1,0 +1,81 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #F4F2EF; color: #1C1510; font-family: 'Inter', sans-serif; overflow: hidden; }
+.disp { font-weight: 300; font-size: 112px; letter-spacing: -0.045em; line-height: 1.04; }
+.disp b { font-weight: 500; }
+.sub { font-weight: 400; font-size: 44px; color: #8C817A; letter-spacing: -0.01em; line-height: 1.25; }
+.ember { color: #F26A1B; }
+.muted { color: #8C817A; }
+.mono { font-family: 'JetBrains Mono', monospace; }
+.card { position: absolute; background: #FFFFFF; border-radius: 28px; box-shadow: 0 1px 2px rgba(66,29,14,.04), 0 8px 24px rgba(66,29,14,.06), 0 30px 80px rgba(66,29,14,.06); }
+.warm { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(253,221,173,.55), rgba(253,221,173,0) 65%); pointer-events: none; }
+/* Brand orb: the app's frosted glass sphere of fluid fire */
+.orb { position: absolute; }
+.orb .halo { position: absolute; inset: -12%; border-radius: 50%; background: radial-gradient(circle at 50% 54%, rgba(242,106,27,.28) 30%, rgba(253,221,173,.45) 50%, rgba(253,221,173,0) 70%); }
+.orb .sphere { position: absolute; inset: 17%; border-radius: 50%; overflow: hidden; background: #FDDDAD; box-shadow: 0 24px 60px rgba(242,106,27,.32); }
+.orb .fire { position: absolute; inset: 0; }
+.orb .fa { background: radial-gradient(circle at 28% 72%, #E88E32 0, rgba(232,142,50,0) 48%), radial-gradient(circle at 75% 55%, #F26A1B 0, rgba(242,106,27,0) 46%), radial-gradient(circle at 35% 22%, rgba(215,38,26,.85) 0, rgba(215,38,26,0) 40%); }
+.orb .fb { background: radial-gradient(circle at 68% 25%, rgba(255,74,28,.8) 0, rgba(255,74,28,0) 32%), radial-gradient(circle at 45% 78%, rgba(255,231,194,.9) 0, rgba(255,231,194,0) 36%); }
+.orb .veil { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(ellipse 42% 20% at 34% 21%, rgba(255,255,255,.75), rgba(255,255,255,0)), radial-gradient(circle closest-side, rgba(255,255,255,.08) 0, rgba(255,255,255,.14) 78%, rgba(255,255,255,.22) 94%, rgba(255,255,255,.35) 100%); }
+/* Phone */
+.phone { position: absolute; width: 520px; height: 1040px; border-radius: 72px; background: #1C1510; padding: 16px; box-shadow: 0 40px 100px rgba(66,29,14,.18); }
+.phone .screen { position: absolute; inset: 16px; border-radius: 58px; background: #F4F2EF; overflow: hidden; }
+.pill { display: inline-flex; align-items: center; gap: 12px; border-radius: 999px; padding: 14px 26px; font-size: 30px; }
+.label { font-family: 'JetBrains Mono', monospace; font-size: 28px; letter-spacing: 4px; text-transform: uppercase; color: #8C817A; }
+.aura { position: absolute; border-radius: 50%; filter: blur(60px); background: radial-gradient(circle at 40% 45%, rgba(255,74,28,.55), rgba(242,106,27,.35) 35%, rgba(253,221,173,.35) 55%, rgba(253,221,173,0) 72%); pointer-events: none; }
+.glass { position: absolute; border-radius: 30%; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.18)); border: 1.5px solid rgba(255,255,255,.7); box-shadow: inset 0 2px 0 rgba(255,255,255,.8), 0 40px 120px rgba(66,29,14,.18); backdrop-filter: blur(24px); }
+.word { font-weight: 200; letter-spacing: -0.06em; line-height: 1; }
+.ticks { position: absolute; height: 34px; background: repeating-linear-gradient(90deg, rgba(28,21,16,.35) 0 2px, transparent 2px 18px); -webkit-mask: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
+
+    #hook-lines { position: absolute; left: 160px; top: 250px; width: 1600px; }
+    .hl { position: absolute; left: 0; white-space: nowrap; }
+    #hook-wave { position: absolute; left: 160px; right: 160px; bottom: 150px; height: 160px; display: flex; align-items: center; gap: 8px; }
+    #hook-wave i { flex: 1; height: 100%; border-radius: 6px; background: linear-gradient(180deg,#FF4A1C,#F26A1B 50%,#FDDDAD); transform-origin: 50% 50%; }
+    #hook-gone span { display: inline-block; }
+  </style>
+  <div id="root" data-composition-id="hook" data-width="1920" data-height="1080">
+    <div class="warm" style="width:1400px;height:1400px;right:-500px;top:-600px"></div>
+    <div id="hook-lines">
+      <div id="hook-l1" class="hl disp">Your day runs on conversations</div>
+      <div id="hook-l2" class="hl disp" style="top:0">A board call</div>
+      <div id="hook-l3" class="hl disp" style="top:130px">A client meeting</div>
+      <div id="hook-l4" class="hl disp" style="top:260px">A promise made over chai</div>
+      <div id="hook-l5" class="hl disp">Every one ends with<br><span class="ember">something to do</span></div>
+      <div id="hook-gone" class="hl disp">By tomorrow, most of it is gone</div>
+    </div>
+    <div id="hook-wave"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Live waveform: bar heights are a pure function of timeline time (seek-safe).
+    const wave = document.querySelector('#hook-wave');
+    const N = 72;
+    for (let i = 0; i < N; i++) wave.appendChild(document.createElement('i'));
+    const bars = [...wave.children];
+    const level = { t: 0, amp: 1 };
+    const draw = () => bars.forEach((b, i) => {
+      const v = 0.12 + Math.abs(Math.sin(level.t * 3.1 + i * 0.47) * Math.sin(level.t * 1.7 + i * 0.13) + 0.35 * Math.sin(level.t * 5.3 + i * 0.9));
+      b.style.transform = `scaleY(${Math.max(0.04, Math.min(1, v * level.amp))})`;
+      b.style.opacity = 0.18 + 0.5 * Math.min(1, v);
+    });
+    tl.to(level, { t: 13.6, duration: 13.6, ease: 'none', onUpdate: draw }, 0);
+    tl.to(level, { amp: 0.05, duration: 2.2, ease: 'power2.in', onUpdate: draw }, 10.9);
+
+    const up = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, at);
+    const out = (sel, at) => tl.to(sel, { opacity: 0, y: -30, duration: 0.35, ease: 'power2.in' }, at);
+    tl.set('#hook-l1', { opacity: 1 }, 0);
+    out('#hook-l1', 2.3);
+    up('#hook-l2', 2.64); up('#hook-l3', 3.92); up('#hook-l4', 5.28);
+    tl.to('#hook-l2', { color: '#A89C93', duration: 0.4 }, 3.92);
+    tl.to('#hook-l3', { color: '#A89C93', duration: 0.4 }, 5.28);
+    tl.to(['#hook-l2', '#hook-l3', '#hook-l4'], { opacity: 0, y: -30, duration: 0.35, ease: 'power2.in', stagger: 0.05 }, 7.2);
+    up('#hook-l5', 7.6);
+    out('#hook-l5', 10.25);
+    // "gone": the line arrives, then dissolves letter by letter
+    const g = document.querySelector('#hook-gone');
+    g.innerHTML = g.textContent.split('').map((c) => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+    up('#hook-gone', 10.6);
+    tl.to('#hook-gone span', { opacity: 0, filter: 'blur(14px)', y: -18, duration: 0.6, ease: 'power2.in', stagger: { each: 0.03, from: 'end' } }, 12.2);
+    window.__timelines['hook'] = tl;
+  </script>
+</template>

@@ -1,0 +1,80 @@
+<template>
+  <style>
+    /*SHARED*/
+    #rv-hero { position: absolute; inset: 0; }
+    #rv-orb { left: 610px; top: 240px; width: 600px; height: 600px; }
+    #rv-word { position: absolute; left: 0; right: 0; top: 700px; text-align: center; font-size: 200px; }
+    #rv-orb { left: 660px !important; top: 90px !important; }
+    #rv-aura { width: 1100px; height: 900px; left: 410px; top: -40px; }
+    #rv-lab1 { position: absolute; left: 160px; top: 90px; }
+    #rv-lab2 { position: absolute; right: 160px; top: 90px; }
+    #rv-ticks { left: 560px; width: 800px; top: 950px; }
+    #rv-phone { left: 180px; top: 20px; }
+    .cap-top { position: absolute; top: 70px; left: 0; right: 0; text-align: center; }
+    .cap-mode { background: #FFFFFF; border: 2px solid #E7E3DF; color: #1C1510; font-weight: 700; }
+    .cap-mode i { width: 14px; height: 14px; border-radius: 50%; background: #FF4A1C; display: inline-block; }
+    #rv-porb { left: 74px; top: 230px; width: 340px; height: 340px; }
+    .cap-status { position: absolute; top: 620px; left: 0; right: 0; text-align: center; font-size: 30px; color: #8C817A; }
+    .cap-status b { color: #1C1510; }
+    .cap-btn { position: absolute; left: 60px; right: 60px; top: 720px; height: 96px; border-radius: 999px; background: #1C1510; color: #FFF; font-size: 30px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    #rv-title { position: absolute; left: 820px; top: 120px; font-size: 76px; }
+    .bub-row { position: absolute; left: 820px; width: 960px; }
+    .who { font-size: 30px; margin-bottom: 10px; }
+    .who b { font-weight: 700; }
+    .who span { color: #8C817A; }
+    .bubble { display: inline-block; background: #FFFFFF; border: 2px solid #E7E3DF; border-radius: 30px; border-top-left-radius: 8px; padding: 22px 30px; font-size: 32px; line-height: 1.35; max-width: 900px; }
+    .side .bubble { background: transparent; border-style: dashed; color: #8C817A; }
+    #rv-ur .bubble { border-color: #F26A1B; }
+    .trans { font-size: 28px; color: #8C817A; margin-top: 12px; }
+  </style>
+  <div id="root" data-composition-id="reveal" data-width="1920" data-height="1080">
+    <div class="warm" style="width:1500px;height:1500px;left:160px;top:-300px"></div>
+    <div id="rv-hero">
+      <div id="rv-aura" class="aura"></div><div id="rv-orb" class="orb"><!--ORB--></div>
+      <div id="rv-word" class="word">ezo</div>
+      <div id="rv-lab1" class="label">Ezo AI — 001</div><div id="rv-lab2" class="label">Memory · Physical AI</div><div id="rv-ticks" class="ticks"></div>
+    </div>
+
+    <div id="rv-phone" class="phone">
+      <div class="screen">
+        <div class="cap-top"><span class="pill cap-mode"><i></i>Always on</span></div>
+        <div id="rv-porb" class="orb"><!--ORB--></div>
+        <div class="cap-status"><b>Hearing you</b> · 3 saved</div>
+        <div class="cap-btn">Pause listening</div>
+      </div>
+    </div>
+
+    <div id="rv-title" class="disp">Knows who said what</div>
+    <div id="rv-b1" class="bub-row" style="top:300px"><div class="who"><b style="color:#E0561B">Ali</b> <span>→ everyone</span></div><div class="bubble">Let's lock pricing at Rs 2,000 a seat.</div></div>
+    <div id="rv-b2" class="bub-row" style="top:480px"><div class="who"><b style="color:#B8860B">Sara</b> <span>→ Ali</span></div><div class="bubble">I'll send the revised deck by Thursday.</div></div>
+    <div id="rv-b3" class="bub-row side" style="top:660px;left:880px"><div class="who"><b style="color:#7A5C3E">Speaker 3</b> <span>· side talk</span></div><div class="bubble">Lunch after this?</div></div>
+    <div id="rv-ur" class="bub-row" style="top:660px"><div class="who"><b style="color:#C2410C">Ali</b> <span>→ Sara</span></div><div class="bubble">Kal tak deck bhej dena, theek hai?</div><div class="trans">“Send the deck by tomorrow, okay?”</div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.to('.fa', { rotation: 360, duration: 22, ease: 'none' }, 0);
+    tl.to('.fb', { rotation: -360, duration: 22, ease: 'none' }, 0);
+    // "This is Ezo": the mark lands
+    tl.fromTo('#rv-orb', { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.9, ease: 'power3.out' }, 0);
+    tl.fromTo('#rv-aura', { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 1.2, ease: 'power2.out' }, 0);
+    tl.fromTo('#rv-word', { opacity: 0, y: 30, filter: 'blur(16px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.9, ease: 'power3.out' }, 0.5);
+    tl.fromTo(['#rv-lab1', '#rv-lab2', '#rv-ticks'], { opacity: 0 }, { opacity: 1, duration: 0.5 }, 0.8);
+    // Hand off into the phone (2.16)
+    tl.to('#rv-hero', { opacity: 0, scale: 0.92, duration: 0.45, ease: 'power2.in' }, 2.0);
+    tl.fromTo('#rv-phone', { y: 300, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, 2.2);
+    tl.fromTo('#rv-porb', { scale: 1 }, { scale: 1.06, duration: 0.7, ease: 'sine.inOut', yoyo: true, repeat: 15 }, 3.0);
+    // Speakers (6.48)
+    tl.fromTo('#rv-title', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 6.4);
+    tl.fromTo('#rv-b1', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }, 7.5);
+    tl.fromTo('#rv-b2', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }, 8.6);
+    tl.fromTo('#rv-b3', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }, 10.0);
+    // Language (11.84)
+    tl.to('#rv-b3', { opacity: 0, duration: 0.3 }, 11.6);
+    tl.to('#rv-title', { opacity: 0, duration: 0.3 }, 11.6);
+    tl.to(['#rv-b1', '#rv-b2'], { y: -180, duration: 0.6, ease: 'power2.inOut' }, 11.7);
+    tl.fromTo('#rv-ur', { opacity: 0, y: 0 }, { opacity: 1, y: -180, duration: 0.5, ease: 'power3.out' }, 12.1);
+    tl.fromTo('#rv-ur .trans', { opacity: 0 }, { opacity: 1, duration: 0.4 }, 14.4);
+    tl.to('#root', { opacity: 0, duration: 0.3 }, 17.2);
+    window.__timelines['reveal'] = tl;
+  </script>
+</template>

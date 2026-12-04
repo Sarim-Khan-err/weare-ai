@@ -1,0 +1,90 @@
+<template>
+  <style>
+    /*SHARED*/
+    #ag-title { position: absolute; left: 160px; top: 400px; width: 1600px; }
+    #ag-stage { position: absolute; inset: 0; }
+    #ag-orb { left: 130px; top: 360px; width: 300px; height: 300px; }
+    #ag-orbl { position: absolute; left: 160px; top: 680px; width: 240px; text-align: center; font-size: 28px; font-weight: 700; }
+    #ag-link { position: absolute; left: 400px; top: 490px; width: 170px; height: 40px; }
+    #ag-mcp { position: absolute; left: 420px; top: 430px; font-family: 'JetBrains Mono', monospace; font-size: 28px; letter-spacing: 2px; color: #421D0E; background: #FDDDAD; border-radius: 999px; padding: 6px 14px; }
+    #ag-term { position: absolute; left: 570px; top: 150px; width: 760px; height: 780px; border-radius: 28px; background: #1C1510; color: #F4F2EF; box-shadow: 0 40px 100px rgba(66,29,14,.22); overflow: hidden; }
+    .tbar { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 26px; border-bottom: 1px solid rgba(244,242,239,.12); font-size: 28px; color: rgba(244,242,239,.6); }
+    .tbar i { width: 14px; height: 14px; border-radius: 50%; background: rgba(244,242,239,.22); display: inline-block; }
+    .tbody { padding: 30px 34px; font-family: 'JetBrains Mono', monospace; font-size: 28px; line-height: 1.5; }
+    .tl { margin-bottom: 14px; white-space: pre-wrap; }
+    .tl .k { color: #F26A1B; }
+    .tl .d { color: rgba(244,242,239,.55); }
+    .act { left: 1400px; width: 400px; padding: 28px 30px; display: flex; flex-direction: column; gap: 8px; }
+    .act .h { font-size: 28px; color: #8C817A; letter-spacing: 1px; font-family: 'JetBrains Mono', monospace; }
+    .act .b { font-size: 30px; font-weight: 700; line-height: 1.25; }
+    .act .st { font-size: 28px; color: #8C817A; }
+    .act .st { position: relative; }
+    .act .ok { color: #F26A1B; font-weight: 700; position: absolute; left: 0; top: 0; }
+    #ag-appr { position: absolute; left: 1400px; top: 820px; width: 400px; height: 96px; border-radius: 999px; background: #1C1510; color: #FFF; font-size: 32px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    #ag-cur { position: absolute; left: 0; top: 0; width: 64px; height: 64px; }
+    #ag-done { position: absolute; left: 1400px; top: 820px; width: 400px; height: 96px; border-radius: 999px; background: #F26A1B; color: #FFF; font-size: 32px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  </style>
+  <div id="root" data-composition-id="agents" data-width="1920" data-height="1080">
+    <div class="warm" style="width:1500px;height:1500px;left:-500px;top:-200px"></div>
+    <div id="ag-title" class="disp">Ezo doesn't stop<br>at <span class="ember">remembering</span></div>
+
+    <div id="ag-stage">
+      <div id="ag-orb" class="orb"><!--ORB--></div>
+      <div id="ag-orbl">Ezo memory</div>
+      <svg id="ag-link" viewBox="0 0 170 40"><path id="ag-lp" d="M0 20 L170 20" stroke="#F26A1B" stroke-width="5" stroke-dasharray="12 10" fill="none"/></svg>
+      <div id="ag-mcp">MCP</div>
+
+      <div id="ag-term">
+        <div class="tbar"><i></i><i></i><i></i>&nbsp;&nbsp;your agent · Claude · Codex</div>
+        <div class="tbody">
+          <div id="ag-l1" class="tl"><span class="k">›</span> Follow up on Monday's pricing call</div>
+          <div id="ag-l2" class="tl"><span class="k">●</span> ezo.ask_memory(<span class="d">"pricing call Monday"</span>)</div>
+          <div id="ag-l3" class="tl d">  ↳ Pricing: Rs 2,000 a seat
+  ↳ Sara: deck by Thursday
+  ↳ Ali: intro two investors</div>
+          <div id="ag-l4" class="tl"><span class="k">●</span> ezo.open_tasks()</div>
+          <div id="ag-l5" class="tl d">  ↳ 3 open · 1 meeting to schedule</div>
+          <div id="ag-l6" class="tl"><span class="k">●</span> Preparing 3 actions for approval…</div>
+        </div>
+      </div>
+
+      <div id="ag-a1" class="card act" style="top:150px"><span class="h">EMAIL · DRAFT</span><span class="b">Follow-up to Ali: pricing confirmed</span><span class="st" data-layout-allow-overlap><span class="w">Waiting for approval</span><span class="ok" style="opacity:0">✓ Done</span></span></div>
+      <div id="ag-a2" class="card act" style="top:370px"><span class="h">BACKLOG</span><span class="b">3 tasks added from the call</span><span class="st" data-layout-allow-overlap><span class="w">Waiting for approval</span><span class="ok" style="opacity:0">✓ Done</span></span></div>
+      <div id="ag-a3" class="card act" style="top:590px"><span class="h">CALENDAR</span><span class="b">Investor sync · Thu 3:00 PM</span><span class="st" data-layout-allow-overlap><span class="w">Waiting for approval</span><span class="ok" style="opacity:0">✓ Done</span></span></div>
+      <div id="ag-appr">Approve all</div>
+      <div id="ag-done">✓ Done</div>
+      <svg id="ag-cur" viewBox="0 0 64 64"><path d="M8 4 L8 52 L21 40 L30 60 L38 56 L29 37 L46 37 Z" fill="#1C1510" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/></svg>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.to('.fa', { rotation: 360, duration: 22, ease: 'none' }, 0);
+    tl.to('.fb', { rotation: -360, duration: 22, ease: 'none' }, 0);
+    tl.fromTo('#ag-title', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0.1);
+    tl.to('#ag-title', { opacity: 0, y: -40, duration: 0.35, ease: 'power2.in' }, 2.7);
+    tl.set('#ag-stage', { opacity: 1 }, 0);
+    tl.fromTo(['#ag-orb', '#ag-orbl'], { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'power3.out' }, 3.0);
+    tl.fromTo('#ag-term', { opacity: 0, x: 120 }, { opacity: 1, x: 0, duration: 0.7, ease: 'power3.out' }, 3.3);
+    tl.fromTo('#ag-lp', { strokeDashoffset: 170, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: 0.8, ease: 'none' }, 4.0);
+    tl.fromTo('#ag-mcp', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, 4.6);
+    const line = (s, at) => tl.fromTo(s, { opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', duration: 0.6, ease: 'steps(24)' }, at);
+    line('#ag-l1', 5.2); line('#ag-l2', 6.9); line('#ag-l3', 7.6); line('#ag-l4', 8.4); line('#ag-l5', 8.9); line('#ag-l6', 9.5);
+    const card = (s, at) => tl.fromTo(s, { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power3.out' }, at);
+    card('#ag-a1', 10.3); card('#ag-a2', 11.6); card('#ag-a3', 13.5);
+    tl.fromTo('#ag-appr', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 13.9);
+    // Cursor enters and clicks Approve on "approve" (14.71)
+    tl.fromTo('#ag-cur', { x: 1900, y: 1100, opacity: 1 }, { x: 1620, y: 880, duration: 0.6, ease: 'power2.inOut' }, 14.05);
+    tl.to('#ag-appr', { scale: 0.95, duration: 0.08 }, 14.68);
+    tl.to('#ag-appr', { scale: 1, duration: 0.12 }, 14.76);
+    tl.fromTo('#ag-done', { opacity: 0 }, { opacity: 1, duration: 0.2 }, 14.75);
+    tl.to('#ag-appr', { opacity: 0, duration: 0.1 }, 14.85);
+    tl.to('#ag-cur', { opacity: 0, duration: 0.3 }, 15.3);
+    ['#ag-a1', '#ag-a2', '#ag-a3'].forEach((s, i) => {
+      tl.to(`${s} .w`, { opacity: 0, duration: 0.15 }, 15.0 + i * 0.25);
+      tl.to(`${s} .ok`, { opacity: 1, duration: 0.15 }, 15.05 + i * 0.25);
+      tl.fromTo(s, { scale: 1 }, { scale: 1.03, duration: 0.15, yoyo: true, repeat: 1, ease: 'power2.out' }, 15.0 + i * 0.25);
+    });
+    tl.to('#root', { opacity: 0, duration: 0.3 }, 16.7);
+    window.__timelines['agents'] = tl;
+  </script>
+</template>

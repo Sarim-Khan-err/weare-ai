@@ -1,0 +1,60 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #F4F2EF; color: #1C1510; font-family: 'Inter', sans-serif; overflow: hidden; }
+.disp { font-weight: 300; font-size: 112px; letter-spacing: -0.045em; line-height: 1.04; }
+.disp b { font-weight: 500; }
+.sub { font-weight: 400; font-size: 44px; color: #8C817A; letter-spacing: -0.01em; line-height: 1.25; }
+.ember { color: #F26A1B; }
+.muted { color: #8C817A; }
+.mono { font-family: 'JetBrains Mono', monospace; }
+.card { position: absolute; background: #FFFFFF; border-radius: 28px; box-shadow: 0 1px 2px rgba(66,29,14,.04), 0 8px 24px rgba(66,29,14,.06), 0 30px 80px rgba(66,29,14,.06); }
+.warm { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(253,221,173,.55), rgba(253,221,173,0) 65%); pointer-events: none; }
+/* Brand orb: the app's frosted glass sphere of fluid fire */
+.orb { position: absolute; }
+.orb .halo { position: absolute; inset: -12%; border-radius: 50%; background: radial-gradient(circle at 50% 54%, rgba(242,106,27,.28) 30%, rgba(253,221,173,.45) 50%, rgba(253,221,173,0) 70%); }
+.orb .sphere { position: absolute; inset: 17%; border-radius: 50%; overflow: hidden; background: #FDDDAD; box-shadow: 0 24px 60px rgba(242,106,27,.32); }
+.orb .fire { position: absolute; inset: 0; }
+.orb .fa { background: radial-gradient(circle at 28% 72%, #E88E32 0, rgba(232,142,50,0) 48%), radial-gradient(circle at 75% 55%, #F26A1B 0, rgba(242,106,27,0) 46%), radial-gradient(circle at 35% 22%, rgba(215,38,26,.85) 0, rgba(215,38,26,0) 40%); }
+.orb .fb { background: radial-gradient(circle at 68% 25%, rgba(255,74,28,.8) 0, rgba(255,74,28,0) 32%), radial-gradient(circle at 45% 78%, rgba(255,231,194,.9) 0, rgba(255,231,194,0) 36%); }
+.orb .veil { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(ellipse 42% 20% at 34% 21%, rgba(255,255,255,.75), rgba(255,255,255,0)), radial-gradient(circle closest-side, rgba(255,255,255,.08) 0, rgba(255,255,255,.14) 78%, rgba(255,255,255,.22) 94%, rgba(255,255,255,.35) 100%); }
+/* Phone */
+.phone { position: absolute; width: 520px; height: 1040px; border-radius: 72px; background: #1C1510; padding: 16px; box-shadow: 0 40px 100px rgba(66,29,14,.18); }
+.phone .screen { position: absolute; inset: 16px; border-radius: 58px; background: #F4F2EF; overflow: hidden; }
+.pill { display: inline-flex; align-items: center; gap: 12px; border-radius: 999px; padding: 14px 26px; font-size: 30px; }
+.label { font-family: 'JetBrains Mono', monospace; font-size: 28px; letter-spacing: 4px; text-transform: uppercase; color: #8C817A; }
+.aura { position: absolute; border-radius: 50%; filter: blur(60px); background: radial-gradient(circle at 40% 45%, rgba(255,74,28,.55), rgba(242,106,27,.35) 35%, rgba(253,221,173,.35) 55%, rgba(253,221,173,0) 72%); pointer-events: none; }
+.glass { position: absolute; border-radius: 30%; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.18)); border: 1.5px solid rgba(255,255,255,.7); box-shadow: inset 0 2px 0 rgba(255,255,255,.8), 0 40px 120px rgba(66,29,14,.18); backdrop-filter: blur(24px); }
+.word { font-weight: 200; letter-spacing: -0.06em; line-height: 1; }
+.ticks { position: absolute; height: 34px; background: repeating-linear-gradient(90deg, rgba(28,21,16,.35) 0 2px, transparent 2px 18px); -webkit-mask: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
+
+    #pv-card { left: 260px; top: 230px; width: 1400px; height: 300px; display: flex; align-items: center; gap: 40px; padding: 0 60px; }
+    #pv-wave { flex: 1; height: 160px; display: flex; align-items: center; gap: 7px; }
+    #pv-wave i { flex: 1; height: 100%; border-radius: 6px; background: #1C1510; transform-origin: 50% 50%; }
+    #pv-lbl { font-family: 'JetBrains Mono', monospace; font-size: 30px; color: #8C817A; width: 300px; }
+    #pv-lbl b { color: #F26A1B; }
+    #pv-t1 { position: absolute; left: 260px; top: 620px; font-size: 76px; }
+    #pv-t2 { position: absolute; left: 260px; top: 740px; font-size: 76px; }
+  </style>
+  <div id="root" data-composition-id="privacy" data-width="1920" data-height="1080">
+    <div id="pv-card" class="card"><div id="pv-wave"></div><div id="pv-lbl">audio.m4a<br><span style="position:relative;display:inline-block;width:260px;height:34px"><span id="pv-s1" style="position:absolute;left:0">processing…</span><b id="pv-s2" style="position:absolute;left:0;opacity:0">deleted ✓</b></span></div></div>
+    <div id="pv-t1" class="disp">Your audio is processed, then deleted.</div>
+    <div id="pv-t2" class="disp">What stays is <span class="ember">yours</span>.</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const wave = document.querySelector('#pv-wave');
+    for (let i = 0; i < 60; i++) wave.appendChild(document.createElement('i'));
+    const bars = [...wave.children]; const lv = { t: 0, amp: 1 };
+    const draw = () => bars.forEach((b, i) => { const v = 0.15 + Math.abs(Math.sin(lv.t * 2.7 + i * 0.41) * Math.cos(lv.t * 1.3 + i * 0.17)); b.style.transform = `scaleY(${Math.max(0.03, Math.min(1, v * lv.amp))})`; });
+    tl.to(lv, { t: 6, duration: 6, ease: 'none', onUpdate: draw }, 0);
+    tl.to(lv, { amp: 0.02, duration: 0.9, ease: 'power2.in', onUpdate: draw }, 1.6);
+    tl.fromTo('#pv-card', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0);
+    tl.fromTo('#pv-t1', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0.15);
+    tl.to('#pv-s1', { opacity: 0, duration: 0.2 }, 2.4);
+    tl.to('#pv-s2', { opacity: 1, duration: 0.2 }, 2.45);
+    tl.to('#pv-wave', { opacity: 0.25, duration: 0.4 }, 2.5);
+    tl.fromTo('#pv-t2', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 3.4);
+    tl.to('#root', { opacity: 0, duration: 0.3 }, 5.6);
+    window.__timelines['privacy'] = tl;
+  </script>
+</template>

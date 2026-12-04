@@ -1,0 +1,101 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #F4F2EF; color: #1C1510; font-family: 'Inter', sans-serif; overflow: hidden; }
+.disp { font-weight: 300; font-size: 112px; letter-spacing: -0.045em; line-height: 1.04; }
+.disp b { font-weight: 500; }
+.sub { font-weight: 400; font-size: 44px; color: #8C817A; letter-spacing: -0.01em; line-height: 1.25; }
+.ember { color: #F26A1B; }
+.muted { color: #8C817A; }
+.mono { font-family: 'JetBrains Mono', monospace; }
+.card { position: absolute; background: #FFFFFF; border-radius: 28px; box-shadow: 0 1px 2px rgba(66,29,14,.04), 0 8px 24px rgba(66,29,14,.06), 0 30px 80px rgba(66,29,14,.06); }
+.warm { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(253,221,173,.55), rgba(253,221,173,0) 65%); pointer-events: none; }
+/* Brand orb: the app's frosted glass sphere of fluid fire */
+.orb { position: absolute; }
+.orb .halo { position: absolute; inset: -12%; border-radius: 50%; background: radial-gradient(circle at 50% 54%, rgba(242,106,27,.28) 30%, rgba(253,221,173,.45) 50%, rgba(253,221,173,0) 70%); }
+.orb .sphere { position: absolute; inset: 17%; border-radius: 50%; overflow: hidden; background: #FDDDAD; box-shadow: 0 24px 60px rgba(242,106,27,.32); }
+.orb .fire { position: absolute; inset: 0; }
+.orb .fa { background: radial-gradient(circle at 28% 72%, #E88E32 0, rgba(232,142,50,0) 48%), radial-gradient(circle at 75% 55%, #F26A1B 0, rgba(242,106,27,0) 46%), radial-gradient(circle at 35% 22%, rgba(215,38,26,.85) 0, rgba(215,38,26,0) 40%); }
+.orb .fb { background: radial-gradient(circle at 68% 25%, rgba(255,74,28,.8) 0, rgba(255,74,28,0) 32%), radial-gradient(circle at 45% 78%, rgba(255,231,194,.9) 0, rgba(255,231,194,0) 36%); }
+.orb .veil { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(ellipse 42% 20% at 34% 21%, rgba(255,255,255,.75), rgba(255,255,255,0)), radial-gradient(circle closest-side, rgba(255,255,255,.08) 0, rgba(255,255,255,.14) 78%, rgba(255,255,255,.22) 94%, rgba(255,255,255,.35) 100%); }
+/* Phone */
+.phone { position: absolute; width: 520px; height: 1040px; border-radius: 72px; background: #1C1510; padding: 16px; box-shadow: 0 40px 100px rgba(66,29,14,.18); }
+.phone .screen { position: absolute; inset: 16px; border-radius: 58px; background: #F4F2EF; overflow: hidden; }
+.pill { display: inline-flex; align-items: center; gap: 12px; border-radius: 999px; padding: 14px 26px; font-size: 30px; }
+.label { font-family: 'JetBrains Mono', monospace; font-size: 28px; letter-spacing: 4px; text-transform: uppercase; color: #8C817A; }
+.aura { position: absolute; border-radius: 50%; filter: blur(60px); background: radial-gradient(circle at 40% 45%, rgba(255,74,28,.55), rgba(242,106,27,.35) 35%, rgba(253,221,173,.35) 55%, rgba(253,221,173,0) 72%); pointer-events: none; }
+.glass { position: absolute; border-radius: 30%; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.18)); border: 1.5px solid rgba(255,255,255,.7); box-shadow: inset 0 2px 0 rgba(255,255,255,.8), 0 40px 120px rgba(66,29,14,.18); backdrop-filter: blur(24px); }
+.word { font-weight: 200; letter-spacing: -0.06em; line-height: 1; }
+.ticks { position: absolute; height: 34px; background: repeating-linear-gradient(90deg, rgba(28,21,16,.35) 0 2px, transparent 2px 18px); -webkit-mask: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
+
+    .pt { position: absolute; left: 160px; top: 200px; width: 720px; }
+    .pv { position: absolute; left: 960px; top: 150px; width: 800px; height: 780px; }
+    #pr-notes { left: 0; top: 40px; width: 760px; padding: 56px 60px; }
+    .nl { font-size: 34px; line-height: 1.9; color: #1C1510; }
+    .gap { display: inline-block; width: 190px; height: 34px; vertical-align: -6px; border-bottom: 4px dashed #E7E3DF; }
+    .vn { position: absolute; left: 20px; width: 720px; height: 104px; padding: 0 36px; display: flex; align-items: center; gap: 24px; font-size: 28px; }
+    .vn b { width: 52px; height: 52px; border-radius: 50%; background: #F4F2EF; display: flex; align-items: center; justify-content: center; font-size: 28px; color: #8C817A; }
+    .vn em { margin-left: auto; font-style: normal; color: #8C817A; font-family: 'JetBrains Mono', monospace; font-size: 28px; }
+    .node { position: absolute; padding: 28px 36px; font-size: 32px; font-weight: 700; }
+    .node small { display: block; font-size: 28px; font-weight: 400; color: #8C817A; margin-top: 6px; }
+    #pr-links { position: absolute; inset: 0; }
+  </style>
+  <div id="root" data-composition-id="problem" data-width="1920" data-height="1080">
+    <div class="warm" style="width:1300px;height:1300px;left:-600px;bottom:-700px"></div>
+    <div id="pr-t1" class="pt disp" style="font-size:96px">Notes miss things</div>
+    <div id="pr-t2" class="pt disp" style="font-size:96px">Recordings pile up, unheard</div>
+    <div id="pr-t3" class="pt disp" style="font-size:96px">The work never reaches your tools</div>
+
+    <div class="pv">
+      <div id="pr-notes" class="card">
+        <div class="nl"><b>Pricing call, Mon</b></div>
+        <div class="nl">Ali wants price locked by <span class="gap"></span></div>
+        <div class="nl">Sara sending deck … <span class="gap"></span></div>
+        <div class="nl">Investor intro? <span class="gap"></span> asked</div>
+        <div class="nl muted">— notes stop here —</div>
+      </div>
+
+      <div id="pr-vns">
+        <div class="vn card" style="top:0"><b>▶</b>Voice note · Ali<em>0:47</em></div>
+        <div class="vn card" style="top:122px"><b>▶</b>Board call recording<em>58:12</em></div>
+        <div class="vn card" style="top:244px"><b>▶</b>Voice note · Sara<em>2:05</em></div>
+        <div class="vn card" style="top:366px"><b>▶</b>Client meeting<em>41:30</em></div>
+        <div class="vn card" style="top:488px"><b>▶</b>Voice note · unknown<em>0:19</em></div>
+        <div class="vn card" style="top:610px"><b>▶</b>Team standup<em>23:44</em></div>
+      </div>
+
+      <div id="pr-flow">
+        <svg id="pr-links" viewBox="0 0 800 780">
+          <path id="pr-p1" d="M290 390 C 420 390, 420 150, 520 150" fill="none" stroke="#1C1510" stroke-width="4" stroke-dasharray="10 12"/>
+          <path id="pr-p2" d="M290 390 L 520 390" fill="none" stroke="#1C1510" stroke-width="4" stroke-dasharray="10 12"/>
+          <path id="pr-p3" d="M290 390 C 420 390, 420 630, 520 630" fill="none" stroke="#1C1510" stroke-width="4" stroke-dasharray="10 12"/>
+        </svg>
+        <div class="node card" style="left:0;top:330px">Meeting<small>decided 3 things</small></div>
+        <div class="node card pr-tool" style="left:520px;top:95px">Calendar</div>
+        <div class="node card pr-tool" style="left:520px;top:335px">Backlog</div>
+        <div class="node card pr-tool" style="left:520px;top:575px">Email</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const up = (s, at) => tl.fromTo(s, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, at);
+    const out = (s, at) => tl.to(s, { opacity: 0, y: -30, duration: 0.35, ease: 'power2.in' }, at);
+    // Beat A: notes with gaps
+    up('#pr-t1', 0); tl.fromTo('#pr-notes', { opacity: 0, x: 80 }, { opacity: 1, x: 0, duration: 0.6, ease: 'power3.out' }, 0.1);
+    tl.fromTo('#pr-notes .gap', { scaleX: 0 }, { scaleX: 1, transformOrigin: 'left', duration: 0.4, stagger: 0.25, ease: 'power2.out' }, 0.6);
+    out('#pr-t1', 1.6); tl.to('#pr-notes', { opacity: 0, x: -60, duration: 0.35, ease: 'power2.in' }, 1.6);
+    // Beat B: voice notes drop in and pile up
+    up('#pr-t2', 1.95);
+    tl.fromTo('#pr-vns .vn', { opacity: 0, y: -260 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out', stagger: 0.22 }, 2.0);
+    tl.to('#pr-vns .vn', { rotation: (i) => [-2, 1.5, -1, 2.5, -1.5, 1][i], x: (i) => [10, -14, 18, -8, 12, -16][i], duration: 0.6, ease: 'power2.out' }, 3.6);
+    out('#pr-t2', 4.1); tl.to('#pr-vns', { opacity: 0, duration: 0.35, ease: 'power2.in' }, 4.1);
+    // Beat C: meeting links to tools draw, then break
+    up('#pr-t3', 4.5);
+    tl.fromTo('#pr-flow', { opacity: 0 }, { opacity: 1, duration: 0.4 }, 4.5);
+    tl.fromTo(['#pr-p1', '#pr-p2', '#pr-p3'], { strokeDashoffset: 300 }, { strokeDashoffset: 0, duration: 1.2, ease: 'none' }, 4.7);
+    tl.to(['#pr-p1', '#pr-p2', '#pr-p3'], { stroke: '#D93A2B', opacity: 0.2, duration: 0.5, stagger: 0.15 }, 7.2);
+    tl.to('.pr-tool', { opacity: 0.35, duration: 0.5, stagger: 0.15 }, 7.3);
+    tl.to('#root', { opacity: 0, duration: 0.3 }, 9.85);
+    window.__timelines['problem'] = tl;
+  </script>
+</template>

@@ -1,0 +1,24 @@
+<template>
+  <style>
+    /*SHARED*/
+    .big { position: absolute; left: 160px; top: 330px; font-size: 300px; font-weight: 900; letter-spacing: -0.05em; line-height: 1; }
+    #au-l { position: absolute; left: 160px; top: 330px; width: 1600px; font-size: 120px; }
+  </style>
+  <div id="root" data-composition-id="audience" data-width="1920" data-height="1080">
+    <div class="warm" style="width:1500px;height:1500px;right:-400px;top:-400px"></div>
+    <div id="au-1" class="big">Founders.</div>
+    <div id="au-2" class="big">Leaders.</div>
+    <div id="au-3" class="big">Teams.</div>
+    <div id="au-l" class="disp">And everyone whose day is <span id="au-imp" class="ember" style="position:relative;display:inline-block">too important<i id="au-ul" style="position:absolute;left:0;right:0;bottom:-6px;height:8px;border-radius:4px;background:#F26A1B;transform-origin:left"></i></span> to forget.</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const hit = (s, a, b) => { tl.fromTo(s, { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.25, ease: 'power3.out', transformOrigin: 'left center' }, a); tl.to(s, { opacity: 0, duration: 0.12 }, b); };
+    hit('#au-1', 0.3, 1.2); hit('#au-2', 1.26, 2.1); hit('#au-3', 2.14, 3.15);
+    tl.fromTo('#au-l', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 3.25);
+    tl.fromTo('#au-ul', { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: 'power2.out' }, 5.5);
+    tl.to('#au-l', { scale: 1.03, duration: 1.6, ease: 'power1.out', transformOrigin: 'left center' }, 5.6);
+    tl.to('#root', { opacity: 0, duration: 0.3 }, 7.2);
+    window.__timelines['audience'] = tl;
+  </script>
+</template>
