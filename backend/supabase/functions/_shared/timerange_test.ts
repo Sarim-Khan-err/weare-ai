@@ -41,3 +41,12 @@ Deno.test('months: last month, this month, and named months', () => {
   assertEquals(span('meetings in November')?.[2], 'November');
   assertEquals(span('what happened in may')?.slice(0, 1), ['2026-04-30T19:00:00.000Z']);
 });
+
+Deno.test('time zone offsets from the phone', async () => {
+  const { tzOffset } = await import('./timerange.ts');
+  assertEquals(tzOffset('Asia/Karachi', NOW), 300);
+  assertEquals(tzOffset('Asia/Kolkata', NOW), 330);
+  assertEquals(tzOffset('UTC', NOW), 0);
+  assertEquals(tzOffset('America/New_York', NOW), -300);
+  assertEquals(tzOffset('Not/AZone', NOW), 0);
+});

@@ -59,3 +59,15 @@ export function timeRange(question: string, now: Date, offsetMin: number): Range
   }
   return null;
 }
+
+/** Minutes east of UTC for an IANA time zone right now ("Asia/Karachi" -> 300). */
+export function tzOffset(timezone: string, at = new Date()): number {
+  try {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'shortOffset' })
+      .formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
+    const m = name.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
+    return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
+  } catch {
+    return 0;
+  }
+}

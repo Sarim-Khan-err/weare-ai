@@ -8,7 +8,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { cors, embed, generateStream, json } from '../_shared/ai.ts';
 import { searchWords } from '../_shared/keywords.ts';
-import { timeRange, type Range } from '../_shared/timerange.ts';
+import { timeRange, tzOffset, type Range } from '../_shared/timerange.ts';
 
 // Streamed reply: one JSON object per line.
 //   {type:'delta', text}                          as the answer is written
@@ -45,17 +45,6 @@ const WORD_MATCHES = 12; // keyword matches (names, exact words)
 const MAX_MOMENTS = 30;
 const MAX_DAYS = 45; // day summaries for broad questions ("what did I do last month?")
 
-/** Minutes east of UTC for an IANA time zone right now ("Asia/Karachi" -> 300). */
-function tzOffset(timezone: string, at = new Date()): number {
-  try {
-    const name = new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'shortOffset' })
-      .formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
-    const m = name.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
-    return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
-  } catch {
-    return 0;
-  }
-}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
