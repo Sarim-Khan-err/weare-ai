@@ -13,6 +13,7 @@ import { AlwaysOnProvider } from '@/lib/always-on';
 import { CaptureModeProvider } from '@/lib/capture-mode';
 import { backfillSearchVectors } from '@/lib/maintenance';
 import { drainOutbox } from '@/lib/outbox';
+import { openTodayOnTap, syncReminders } from '@/lib/reminders';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -43,7 +44,9 @@ function Gate() {
     if (!userId) return;
     drainOutbox().catch(() => {}); // recordings kept on the phone while offline
     backfillSearchVectors().catch(() => {});
+    syncReminders();
   }, [userId]);
+  useEffect(() => openTodayOnTap(), []);
   if (loading) return <View style={{ flex: 1, backgroundColor: W.bg }} />;
   if (!session) return <SignIn />;
   return (

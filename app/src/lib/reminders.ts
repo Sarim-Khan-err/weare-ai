@@ -1,0 +1,82 @@
+/**
+ * Task reminders as local notifications: when a task has a due time, the phone reminds you then.
+ * Everything is on-device (no push server). Synced whenever tasks may have changed.
+ */
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
+import { router } from 'expo-router';
+import { Platform } from 'react-native';
+
+import { diffReminders, planReminders, type ReminderTask } from './reminder-plan';
+import { supabase } from './supabase';
+
+const CHANNEL = 'reminders';
+let setup: Promise<boolean> | null = null;
+let syncing: Promise<void> | null = null;
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+});
+
+/** Channel first (Android shows the permission prompt only once one exists), then ask once. */
+function ready(): Promise<boolean> {
+  setup ??= (async () => {
+    if (Platform.OS === 'web') return false;
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(CHANNEL, {
+        name: 'Reminders',
+        importance: AndroidImportance.HIGH,
+        vibrationPattern: [0, 250, 150, 250],
+      });
+    }
+    const now = await Notifications.getPermissionsAsync();
+    if (now.granted) return true;
+    if (!now.canAskAgain) return false;
+    return (await Notifications.requestPermissionsAsync()).granted;
+  })().catch(() => false);
+  return setup;
+}
+
+async function run() {
+  const { data, error } = await supabase
+    .from('memories')
+    .select('id, title, due_at, done')
+    .eq('kind', 'task')
+    .eq('done', false)
+    .gt('due_at', new Date().toISOString())
+    .order('due_at')
+    .limit(100);
+  if (error) throw error;
+  const want = planReminders((data ?? []) as ReminderTask[], new Date());
+  // Don't ask for permission until there is actually something to remind about.
+  if (want.length === 0 && !(await Notifications.getPermissionsAsync()).granted) return;
+  if (!(await ready())) return;
+
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  const have = scheduled.map((n) => ({ id: n.identifier, at: Number(n.content.data?.at ?? 0) }));
+  const { cancel, add } = diffReminders(want, have);
+  for (const id of cancel) await Notifications.cancelScheduledNotificationAsync(id);
+  for (const r of add) {
+    await Notifications.scheduleNotificationAsync({
+      identifier: r.id,
+      content: { title: r.title, body: r.body, data: { at: r.at, taskId: r.taskId } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
+    });
+  }
+}
+
+/** Safe to call often: one sync at a time, never throws. */
+export function syncReminders(): Promise<void> {
+  if (Platform.OS === 'web') return Promise.resolve();
+  syncing ??= run()
+    .catch((e) => console.warn('reminders sync failed', e))
+    .finally(() => { syncing = null; });
+  return syncing;
+}
+
+/** Tapping a reminder opens Today. Returns the unsubscribe function. */
+export function openTodayOnTap(): () => void {
+  if (Platform.OS === 'web') return () => {};
+  const sub = Notifications.addNotificationResponseReceivedListener(() => router.navigate('/today'));
+  return () => sub.remove();
+}

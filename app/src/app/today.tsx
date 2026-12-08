@@ -14,6 +14,7 @@ import { generateDigest, loadDigest } from '@/lib/digest';
 import { mergePeople } from '@/lib/names';
 import { confirmDestructive } from '@/lib/confirm';
 import { processSegment } from '@/lib/segments';
+import { syncReminders } from '@/lib/reminders';
 import {
   dayKey,
   deleteMoment,
@@ -36,6 +37,7 @@ export default function Today() {
     try {
       setSegments(await loadDay(day));
       setError(null);
+      syncReminders(); // tasks may have been added, moved or deleted
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load your day.');
     }
@@ -113,7 +115,7 @@ export default function Today() {
     );
   const toggle = (id: string, done: boolean) => {
     patchDone(id, done);
-    setDone(id, done).catch(() => patchDone(id, !done));
+    setDone(id, done).then(syncReminders, () => patchDone(id, !done));
   };
 
   const memories = segments.flatMap((s) => s.memories);
