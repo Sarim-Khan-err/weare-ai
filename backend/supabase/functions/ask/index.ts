@@ -7,6 +7,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { cors, embed, generateStream, json } from '../_shared/ai.ts';
+import { searchWords } from '../_shared/keywords.ts';
+import { timeRange, type Range } from '../_shared/timerange.ts';
 
 // Streamed reply: one JSON object per line.
 //   {type:'delta', text}                          as the answer is written
@@ -37,9 +39,23 @@ type Moment = {
   memories: { kind: string; title: string; details: string | null; due_at: string | null }[];
 };
 
-const RECENT = 12; // always include the latest moments ("what happened today?")
-const MATCHES = 10; // semantic matches per source
-const MAX_MOMENTS = 16;
+const RECENT = 12; // latest moments (in the asked-about time, if one was named)
+const MATCHES = 15; // meaning-based matches per source
+const WORD_MATCHES = 12; // keyword matches (names, exact words)
+const MAX_MOMENTS = 30;
+const MAX_DAYS = 45; // day summaries for broad questions ("what did I do last month?")
+
+/** Minutes east of UTC for an IANA time zone right now ("Asia/Karachi" -> 300). */
+function tzOffset(timezone: string, at = new Date()): number {
+  try {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'shortOffset' })
+      .formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
+    const m = name.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
+    return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
+  } catch {
+    return 0;
+  }
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -76,13 +92,20 @@ Deno.serve(async (req) => {
       return ((data ?? []) as Turn[]).reverse();
     })();
 
-    // Best effort: if embeddings are slow or busy we still answer from recent moments.
+    // Which stretch of time is the question about? ("last month", "pichle hafte"), or null for all.
+    const range: Range | null = timeRange(question, new Date(), tzOffset(timezone));
+    const between = range ? { from_at: range.from.toISOString(), to_at: range.to.toISOString() } : null;
+
+    // Best effort: if embeddings are slow or busy we still answer from keywords and recent moments.
     const semanticP = (async (): Promise<string[]> => {
       try {
         const [qv] = await embed([question], { fast: true });
-        const { data: hits } = await db.rpc('search_memory', { query_embedding: qv, match_count: MATCHES });
+        const { data: hits } = between
+          ? await db.rpc('search_memory_between', { query_embedding: qv, match_count: MATCHES, ...between })
+          : await db.rpc('search_memory', { query_embedding: qv, match_count: MATCHES });
         return ((hits ?? []) as { segment_id: string | null; similarity: number }[])
           .filter((h) => h.segment_id && h.similarity > 0.35)
+          .sort((a, b) => b.similarity - a.similarity)
           .map((h) => h.segment_id!);
       } catch (e) {
         console.warn('semantic search skipped:', e instanceof Error ? e.message : e);
@@ -90,16 +113,43 @@ Deno.serve(async (req) => {
       }
     })();
 
-    const recentP = db
-      .from('segments')
-      .select('id')
-      .eq('status', 'extracted')
-      .order('started_at', { ascending: false })
-      .limit(RECENT);
+    // Names and exact words ("NUST", "Bilal", "XIAO") that meaning-based search can miss.
+    const wordsP = (async (): Promise<string[]> => {
+      const words = searchWords(question);
+      if (!words) return [];
+      const { data, error } = await db.rpc('search_words', { words, match_count: WORD_MATCHES, ...(between ?? {}) });
+      if (error) {
+        console.warn('word search skipped:', error.message);
+        return [];
+      }
+      return ((data ?? []) as { segment_id: string | null; rank: number }[])
+        .sort((a, b) => b.rank - a.rank)
+        .map((h) => h.segment_id!)
+        .filter(Boolean);
+    })();
 
-    const [history, semanticIds, { data: recent }] = await Promise.all([historyP, semanticP, recentP]);
+    let recentQ = db.from('segments').select('id').eq('status', 'extracted');
+    if (between) recentQ = recentQ.gte('started_at', between.from_at).lt('started_at', between.to_at);
+    const recentP = recentQ.order('started_at', { ascending: false }).limit(RECENT);
+
+    // For a time range, the saved day summaries cover days that individual moments can't.
+    const daysP = range
+      ? db.from('digests').select('day, summary')
+        .gte('day', range.from.toISOString().slice(0, 10)).lte('day', range.to.toISOString().slice(0, 10))
+        .order('day', { ascending: true }).limit(MAX_DAYS)
+      : Promise.resolve({ data: [] as { day: string; summary: string }[] });
+
+    const [history, semanticIds, wordIds, { data: recent }, { data: dayRows }] = await Promise.all([
+      historyP, semanticP, wordsP, recentP, daysP,
+    ]);
     timer.mark('context');
-    const ids = new Set<string>([...semanticIds, ...(recent ?? []).map((r) => r.id)]);
+    // Best matches first, so the cap keeps the most relevant moments.
+    const ids = new Set<string>();
+    const lists = [semanticIds, wordIds, (recent ?? []).map((r) => r.id)];
+    for (let i = 0; ids.size < MAX_MOMENTS && lists.some((l) => i < l.length); i++) {
+      for (const l of lists) if (i < l.length && ids.size < MAX_MOMENTS) ids.add(l[i]);
+    }
+    const days = (dayRows ?? []) as { day: string; summary: string }[];
 
     // Save the exchange to the chat (creating it on the first question) and reply.
     // Agents (MCP) pass save:false so their questions don't fill the user's chat history.
@@ -124,7 +174,7 @@ Deno.serve(async (req) => {
       return chatId!;
     };
 
-    if (!ids.size) {
+    if (!ids.size && !days.length) {
       const answer = "I don't have any memories yet. Capture a moment first, then ask me about it.";
       return ndjsonOnce([
         { type: 'delta', text: answer },
@@ -133,11 +183,13 @@ Deno.serve(async (req) => {
     }
 
     // 2. Load those moments with their extracted memories.
-    const { data: rows, error: rowsErr } = await db
-      .from('segments')
-      .select('id, started_at, summary, transcript, memories(kind, title, details, due_at)')
-      .in('id', [...ids].slice(0, MAX_MOMENTS))
-      .order('started_at', { ascending: true });
+    const { data: rows, error: rowsErr } = ids.size
+      ? await db
+        .from('segments')
+        .select('id, started_at, summary, transcript, memories(kind, title, details, due_at)')
+        .in('id', [...ids])
+        .order('started_at', { ascending: true })
+      : { data: [], error: null };
     if (rowsErr) throw new Error(rowsErr.message);
     const moments = (rows ?? []) as Moment[];
 
@@ -151,10 +203,17 @@ Deno.serve(async (req) => {
         const items = m.memories
           .map((x) => `${x.kind}: ${x.title}${x.details ? ` (${x.details})` : ''}${x.due_at ? ` [due ${fmt(x.due_at)}]` : ''}`)
           .join('; ');
-        const excerpt = (m.transcript ?? '').slice(0, 600);
+        const excerpt = (m.transcript ?? '').slice(0, 500);
         return `[M${i + 1}] ${fmt(m.started_at)}\nSummary: ${m.summary ?? '-'}\nItems: ${items || '-'}\nTranscript: ${excerpt || '-'}`;
       })
       .join('\n\n');
+
+    const dayContext = days.length
+      ? `Day summaries${range ? ` (${range.label})` : ''}:\n${days.map((d) => `${d.day}: ${d.summary}`).join('\n')}\n\n`
+      : '';
+    const timeNote = range
+      ? `The question is about ${range.label} (${fmt(range.from.toISOString())} to ${fmt(range.to.toISOString())}). Only use moments from then.\n`
+      : '';
 
     const convo = history.map((t) => `${t.role === 'user' ? 'User' : 'Weare'}: ${t.content}`).join('\n');
 
@@ -166,11 +225,11 @@ Rules:
 - Answer ONLY from the moments. If they don't contain the answer, say so briefly and suggest what to capture.
 - Be short and warm, like a friend with a perfect memory: 1-4 sentences, or a few bullet points for lists.
 - Name people and say who said what when the moments show it.
-- Cite the moments you used inline as [M1], [M2].
+- Cite the moments you used inline as [M1], [M2]. Day summaries are background: don't cite them as [M].
 - Times: the user's timezone is ${timezone}; "now" is ${fmt(new Date().toISOString())}.
 - Reply in English. Only if the user wrote in Roman Urdu, reply in Roman Urdu. Never use Urdu (Arabic) script.
 - Never invent people, promises, dates or facts.`,
-      prompt: `${convo ? `Conversation so far:\n${convo}\n\n` : ''}Moments:\n${context}\n\nUser asks: ${question}`,
+      prompt: `${convo ? `Conversation so far:\n${convo}\n\n` : ''}${timeNote}${dayContext}Moments:\n${context || '-'}\n\nUser asks: ${question}`,
     });
 
     const encoder = new TextEncoder();
