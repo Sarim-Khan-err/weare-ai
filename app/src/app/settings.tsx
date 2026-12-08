@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
 import { confirmDestructive } from '@/lib/confirm';
 import { forgetRecent } from '@/lib/timeline';
+import { deleteAccount } from '@/lib/account';
 
 const FORGET_OPTIONS = [
   { minutes: 15, label: '15 minutes' },
@@ -24,6 +25,27 @@ export default function Settings() {
   const email = session?.user.email;
   const [forgetNote, setForgetNote] = useState<string | null>(null);
   const [forgetting, setForgetting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteNote, setDeleteNote] = useState<string | null>(null);
+
+  // Asked twice: it erases everything, on the server and this phone, and can't be undone.
+  const askDeleteAccount = () =>
+    confirmDestructive(
+      'Delete your account?',
+      'Every moment, task, person, chat and recording is deleted from Ezo’s servers and this phone. This can’t be undone.',
+      'Continue',
+      () =>
+        confirmDestructive('Are you sure?', 'Your account and all your memories will be gone for good.', 'Delete everything', async () => {
+          setDeleting(true);
+          setDeleteNote(null);
+          try {
+            await deleteAccount(); // signs out: the app returns to sign-in
+          } catch (e) {
+            setDeleteNote(`Couldn’t delete: ${e instanceof Error ? e.message : 'try again'}.`);
+            setDeleting(false);
+          }
+        }),
+    );
 
   const forget = (minutes: number, label: string) =>
     confirmDestructive(
@@ -112,6 +134,13 @@ export default function Settings() {
           <Pressable onPress={() => confirmSignOut(signOut)} style={({ pressed }) => [s.signOut, pressed && s.pressed]}>
             <Text style={s.signOutText}>Sign out</Text>
           </Pressable>
+          <Pressable
+            disabled={deleting}
+            onPress={askDeleteAccount}
+            style={({ pressed }) => [s.deleteAccount, (pressed || deleting) && s.pressed]}>
+            <Text style={s.deleteAccountText}>{deleting ? 'Deleting…' : 'Delete account and all data'}</Text>
+          </Pressable>
+          {deleteNote && <Text style={[s.note, s.center]}>{deleteNote}</Text>}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -158,4 +187,7 @@ const s = StyleSheet.create({
   avatarText: { color: W.accent, fontSize: 18, fontWeight: '600' },
   signOut: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 24, marginTop: 8 },
   signOutText: { color: W.danger, fontSize: 15 },
+  deleteAccount: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 24 },
+  deleteAccountText: { color: W.muted, fontSize: 13, textDecorationLine: 'underline' },
+  center: { textAlign: 'center' },
 });
