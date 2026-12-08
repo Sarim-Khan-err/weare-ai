@@ -263,9 +263,27 @@ async function generateGemini({ prompt, system, schema, temperature = 0.2 }: Gen
     8000, // non-streamed calls (extraction) return the whole answer, so allow longer
   );
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
-  const text = (await res.json()).candidates?.[0]?.content?.parts?.[0]?.text;
+  const body = await res.json();
+  logUsage('generate', body.usageMetadata);
+  const text = body.candidates?.[0]?.content?.parts?.[0]?.text;
   if (typeof text !== 'string') throw new Error('Gemini returned no text');
   return text;
+}
+
+/**
+ * One log line per Gemini call with its token counts, so cost per user is measured, not guessed:
+ *   usage {"step":"listen","model":"...","audio":1920,"text":800,"out":350}
+ * Sum them with `supabase logs --search usage` (see docs/cost.md).
+ */
+// deno-lint-ignore no-explicit-any
+export function logUsage(step: string, u: any, seconds?: number) {
+  if (!u) return;
+  // deno-lint-ignore no-explicit-any
+  const byMode = (mode: string) => (u.promptTokensDetails ?? []).find((d: any) => d.modality === mode)?.tokenCount ?? 0;
+  console.log('usage', JSON.stringify({
+    step, model: GEMINI_MODEL, audio: byMode('AUDIO'), text: byMode('TEXT') || (u.promptTokenCount ?? 0) - byMode('AUDIO'),
+    out: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0), ...(seconds ? { seconds } : {}),
+  }));
 }
 
 /** Preferred Groq chat models, best first. Groq retires names, so we pick from what the key can see. */
@@ -411,7 +429,9 @@ ${vocabHint(vocab)}` },
     100_000,
   );
   if (!res.ok) throw new Error(`Gemini listen ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const text = (await res.json()).candidates?.[0]?.content?.parts?.[0]?.text;
+  const body = await res.json();
+  logUsage('listen', body.usageMetadata);
+  const text = body.candidates?.[0]?.content?.parts?.[0]?.text;
   if (typeof text !== 'string') throw new Error('Gemini listen returned no text');
   return cleanHeard(JSON.parse(text));
 }
