@@ -2,7 +2,7 @@ import { DefaultTheme, ThemeProvider, type Theme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
@@ -45,6 +45,11 @@ function Gate() {
     drainOutbox().catch(() => {}); // recordings kept on the phone while offline
     backfillSearchVectors().catch(() => {});
     syncReminders();
+    // Back in front: tasks may have been added, ticked or moved meanwhile (on the web, or by an agent).
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') syncReminders();
+    });
+    return () => sub.remove();
   }, [userId]);
   useEffect(() => openTodayOnTap(), []);
   if (loading) return <View style={{ flex: 1, backgroundColor: W.bg }} />;

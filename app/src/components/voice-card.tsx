@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Glass } from '@/components/glass';
 import { W } from '@/constants/weare';
+import { useAlwaysOn } from '@/lib/always-on';
 import { confirmDestructive } from '@/lib/confirm';
 import { SPEECH_RECORDING } from '@/lib/segments';
 import { hasVoiceSample, READ_ALOUD, removeVoiceSample, SAMPLE_SECONDS, saveVoiceSample } from '@/lib/voice-sample';
@@ -17,6 +18,13 @@ export function VoiceCard() {
   const [left, setLeft] = useState(SAMPLE_SECONDS);
   const [note, setNote] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Always-on holds the mic, so pause it while recording the sample and turn it back on after.
+  const alwaysOn = useAlwaysOn();
+  const resumeAlwaysOn = useRef(false);
+  const resume = () => {
+    if (resumeAlwaysOn.current) alwaysOn.setOn(true);
+    resumeAlwaysOn.current = false;
+  };
 
   useEffect(() => {
     hasVoiceSample().then((has) => setState(has ? 'saved' : 'none'), () => setState('none'));
@@ -38,6 +46,8 @@ export function VoiceCard() {
     } catch (e) {
       setState('none');
       setNote(`Couldn’t save: ${e instanceof Error ? e.message : 'try again'}.`);
+    } finally {
+      resume();
     }
   };
 
@@ -46,11 +56,17 @@ export function VoiceCard() {
     try {
       const perm = await AudioModule.requestRecordingPermissionsAsync();
       if (!perm.granted) throw new Error('microphone permission is needed');
+      if (alwaysOn.on) {
+        resumeAlwaysOn.current = true;
+        alwaysOn.setOn(false);
+        await new Promise((r) => setTimeout(r, 800)); // let it save what it heard and release the mic
+      }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch (e) {
       setNote(`Couldn’t record: ${e instanceof Error ? e.message : 'try again'}.`);
+      resume();
       return;
     }
     setState('recording');
