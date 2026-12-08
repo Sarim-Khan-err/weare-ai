@@ -25,3 +25,11 @@ export function everyMs(ms: number, fn: () => void): () => void {
   const t = setInterval(fn, ms);
   return () => clearInterval(t);
 }
+
+/**
+ * Change how often the running native tick fires (always-on slows down while it's quiet, to save
+ * battery). No effect where there is no native clock.
+ */
+export function setTickMs(ms: number) {
+  Native?.start(ms);
+}

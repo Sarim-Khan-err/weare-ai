@@ -8,9 +8,9 @@ import { useCaptureMode } from '@/lib/capture-mode';
 import { onListenToggle } from '@/lib/listen-intent';
 import { drainOutbox, saveRecording } from '@/lib/outbox';
 import { SPEECH_RECORDING } from '@/lib/segments';
-import { FRAME_MS, newVad, vadStep } from '@/lib/vad';
+import { FRAME_MS, newVad, noiseFloor, vadStep } from '@/lib/vad';
 
-import { everyMs } from '../../modules/weare-clock';
+import { everyMs, setTickMs } from '../../modules/weare-clock';
 
 /**
  * Always-on capture.
@@ -28,6 +28,11 @@ const SILENCE_CUT_MS = 25_000;
 const MAX_CHUNK_MS = 5 * 60_000;
 const IDLE_RESET_MS = 90_000; // restart an all-silent recording so files stay small
 const MIN_SPEECH_MS = 1_200; // short enough to keep "Remind me to call Ammi"
+// Battery: after a quiet minute, check the mic once a second instead of 5 times. The mic keeps
+// recording the whole time, so nothing is missed; a sound above the room wakes the fast check.
+const QUIET_SLOW_MS = 60_000;
+const SLOW_TICK_MS = 1_000;
+const WAKE_MARGIN_DB = 9;
 
 const OPTIONS: RecordingOptions = { ...SPEECH_RECORDING, isMeteringEnabled: true };
 
@@ -73,6 +78,8 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
     lastSpeech: 0,
     vad: newVad(),
     pausedUntil: 0, // mirrored here so the native tick sees it
+    slow: false,
+    lastActive: 0, // last speech, or when the fast check started
   });
 
   // A pause survives an app restart, until its time is up.
@@ -145,6 +152,7 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
       e.chunkStart = now;
       e.speechMs = 0;
       e.lastSpeech = 0;
+      if (!e.lastActive) e.lastActive = now;
     }
 
     /** Close the current chunk; keep it only if enough speech was heard. Optionally start the next. */
@@ -205,6 +213,8 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    e.slow = false;
+    e.lastActive = 0;
     // Native ticks keep this running with the screen off (JS timers pause in the background).
     const stopTicks = everyMs(TICK_MS, () => {
       if (!e.running || e.busy) return;
@@ -224,12 +234,33 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
         setPausedUntil(null);
         AsyncStorage.removeItem(PAUSE_KEY).catch(() => {});
       }
-      const speaking = vadStep(e.vad, level);
-      if (speaking) {
-        e.speechMs += TICK_MS;
-        e.lastSpeech = now;
+      if (e.slow) {
+        // Quiet mode: only watch for a sound above the room's floor, then switch to the fast check.
+        e.vad.floorLevels.push(level);
+        if (e.vad.floorLevels.length > 150) e.vad.floorLevels.shift();
+        if (level > Math.max(-55, noiseFloor(e.vad.floorLevels) + WAKE_MARGIN_DB)) {
+          e.slow = false;
+          e.lastActive = now;
+          // The second before waking was recorded but not checked: count it, so a quick command
+          // ("Remind me to call Ammi") isn't dropped. A lone bang still falls under MIN_SPEECH_MS.
+          e.speechMs += SLOW_TICK_MS;
+          e.lastSpeech = now;
+          setTickMs(TICK_MS);
+        }
+      } else {
+        const speaking = vadStep(e.vad, level);
+        if (speaking) {
+          e.speechMs += TICK_MS;
+          e.lastSpeech = now;
+          e.lastActive = now;
+        }
+        setHearing(speaking);
+        if (!speaking && now - e.lastActive >= QUIET_SLOW_MS) {
+          e.slow = true;
+          e.vad.levels = [];
+          setTickMs(SLOW_TICK_MS);
+        }
       }
-      setHearing(speaking);
 
       const age = now - e.chunkStart;
       const heardSome = e.speechMs > 0;
