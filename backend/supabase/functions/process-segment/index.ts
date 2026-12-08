@@ -10,13 +10,14 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { calendarContext, fixWeekday } from '../_shared/calendar.ts';
 import { findForgetCommand } from '../_shared/commands.ts';
+import { keepGrounded } from '../_shared/grounding.ts';
 import { topPeople } from '../_shared/vocab.ts';
 import { cors, embed, generate, json, listen, scriptOf, transcribe, voiceSample, type Heard, type VoiceSample } from '../_shared/ai.ts';
 
 type Extracted = {
   summary: string;
   side: { id: number; summary: string }[];
-  items: { kind: 'task' | 'idea' | 'person' | 'topic' | 'event'; title: string; details?: string; due_at?: string | null }[];
+  items: { kind: 'task' | 'idea' | 'person' | 'topic' | 'event'; title: string; details?: string; due_at?: string | null; said?: string }[];
 };
 
 Deno.serve(async (req) => {
@@ -108,6 +109,14 @@ Deno.serve(async (req) => {
     for (const item of extracted.items) {
       item.due_at = fixWeekday(item.title, item.details ?? '', item.due_at ?? null, seg.started_at, tzOffsetMin);
     }
+    // TV, videos or music playing in the background: remember that it happened, but its words aren't
+    // the owner's tasks or people (unless the owner is talking with someone during it).
+    const ownerTalking = heard?.utterances.some((u) => /^me$/i.test(u.speaker) || /^me$/i.test(u.to)) ?? false;
+    if (heard?.scene.kind === 'media' && !ownerTalking) extracted.items = extracted.items.filter((i) => i.kind === 'topic');
+    // Drop anything the transcript doesn't back up (made-up tasks, people never named, past due dates).
+    const before = extracted.items.length;
+    extracted.items = keepGrounded(extracted.items, transcript, seg.started_at);
+    if (extracted.items.length < before) console.log('dropped ungrounded items', seg.id, before - extracted.items.length);
 
     // Embeddings power search (week 3). If the provider is busy, save the memory anyway
     // with null vectors; they can be backfilled later.
@@ -196,6 +205,8 @@ Rules:
 - Each idea/task appears once. details under 15 words, or omit. Do not restate the title.
 - For tasks and events with a known day or time, set due_at from the calendar above; otherwise null.
   Keep the day words that were said for that item in its details ("by Friday", "tomorrow at 10").
+- said: for every item, copy the exact words from the transcript it comes from (max 12 words, as written,
+  in the transcript's own language). Items you can't point to in the transcript must not be returned.
 - Return an empty items list if nothing is worth remembering. Never invent anything.
 
 Transcript:
@@ -206,7 +217,7 @@ Transcript:
 }
 
 const EXTRACT_SHAPE =
-  'Reply with JSON only, shaped exactly as {"summary": string, "side": [{"id": number, "summary": string}], "items": [{"kind": "task"|"idea"|"person"|"topic"|"event", "title": string, "details": string, "due_at": string|null}]}.';
+  'Reply with JSON only, shaped exactly as {"summary": string, "side": [{"id": number, "summary": string}], "items": [{"kind": "task"|"idea"|"person"|"topic"|"event", "title": string, "details": string, "due_at": string|null, "said": string}]}.';
 
 const EXTRACT_SCHEMA = {
   type: 'OBJECT',
@@ -225,8 +236,9 @@ const EXTRACT_SCHEMA = {
           title: { type: 'STRING' },
           details: { type: 'STRING' },
           due_at: { type: 'STRING', nullable: true },
+          said: { type: 'STRING' },
         },
-        required: ['kind', 'title'],
+        required: ['kind', 'title', 'said'],
       },
     },
   },
