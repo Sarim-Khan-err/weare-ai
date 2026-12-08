@@ -1,4 +1,5 @@
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
+import { vocabHint, whisperNames } from "./vocab.ts";
 
 // Shared AI + HTTP helpers for Weare AI edge functions.
 //
@@ -90,31 +91,34 @@ const geminiAuth = () => ({ 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY')! })
  * Language is left on auto-detect (forcing 'en' would translate Urdu away), but a Latin-script
  * prompt steers Whisper, and anything still in Urdu script is transliterated afterwards.
  */
-export async function transcribe(audio: Blob, filename: string): Promise<string> {
+export async function transcribe(audio: Blob, filename: string, vocab: string[] = []): Promise<string> {
   const form = new FormData();
   form.append('file', audio, filename);
   form.append('model', WHISPER_MODEL);
   form.append('response_format', 'json');
   // Style hint: Whisper continues in the script and register of its prompt.
-  form.append('prompt', 'Okay, so kal meeting hai with Ali. Haan, I will send the deck tomorrow, theek hai?');
+  // Names in the prompt are the documented way to get Whisper to spell them right.
+  const names = ` ${whisperNames(vocab)}.`;
+  form.append('prompt', `Okay, so kal meeting hai with Ali. Haan, I will send the deck tomorrow, theek hai?${names}`);
   const res = await fetchRetry(`${GROQ}/audio/transcriptions`, { method: 'POST', headers: groqAuth(), body: form });
   if (!res.ok) throw new Error(`Whisper ${res.status}: ${await res.text()}`);
   const text: string = ((await res.json()).text ?? '').trim();
-  return hasNonLatinScript(text) ? await toLatinScript(text) : text;
+  return hasNonLatinScript(text) ? await toLatinScript(text, vocab) : text;
 }
 
 /** Arabic/Urdu script (with Urdu-specific letters) and Devanagari: Whisper often writes spoken Urdu as Hindi. */
 const NON_LATIN = /[ऀ-ॿ؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 export const hasNonLatinScript = (s: string) => NON_LATIN.test(s);
 
-export async function toLatinScript(text: string): Promise<string> {
+export async function toLatinScript(text: string, vocab: string[] = []): Promise<string> {
   try {
     const out = await generate({
       temperature: 0,
       system:
         'You rewrite speech transcripts into Latin script. If the speaker was speaking English, output it as English. ' +
         'Words that are genuinely Urdu become Roman Urdu (e.g. "kya haal hai", "theek hai"). Keep the meaning and wording; ' +
-        'do not translate Urdu into English, do not summarise, do not add anything. Output only the rewritten transcript.',
+        'do not translate Urdu into English, do not summarise, do not add anything. Output only the rewritten transcript.' +
+        ` ${vocabHint(vocab)}`,
       prompt: text,
     });
     const clean = out.trim();
@@ -372,7 +376,7 @@ const AUDIO_TYPES: Record<string, string> = {
  * Gemini hears the audio itself (not just text), so it can tell voices apart, see who is talking to whom,
  * and separate side conversations from the main one. Throws on failure; callers fall back to Whisper.
  */
-export async function listen(audio: Blob, filename: string): Promise<Heard> {
+export async function listen(audio: Blob, filename: string, vocab: string[] = []): Promise<Heard> {
   const ext = filename.split('.').pop()?.toLowerCase() ?? '';
   const mimeType = AUDIO_TYPES[ext] ?? (audio.type || 'audio/mp4');
   const data = encodeBase64(new Uint8Array(await audio.arrayBuffer()));
@@ -382,7 +386,8 @@ export async function listen(audio: Blob, filename: string): Promise<Heard> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...geminiAuth() },
       body: JSON.stringify({
-        contents: [{ parts: [{ inlineData: { mimeType, data } }, { text: LISTEN_PROMPT }] }],
+        contents: [{ parts: [{ inlineData: { mimeType, data } }, { text: `${LISTEN_PROMPT}
+${vocabHint(vocab)}` }] }],
         generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: LISTEN_SCHEMA },
       }),
     },

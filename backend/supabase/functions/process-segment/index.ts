@@ -10,6 +10,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { calendarContext, fixWeekday } from '../_shared/calendar.ts';
 import { findForgetCommand } from '../_shared/commands.ts';
+import { topPeople } from '../_shared/vocab.ts';
 import { cors, embed, generate, json, listen, scriptOf, transcribe, type Heard } from '../_shared/ai.ts';
 
 type Extracted = {
@@ -66,14 +67,15 @@ Deno.serve(async (req) => {
       const { data: audio, error: dlErr } = await admin.storage.from('audio').download(seg.audio_path!);
       if (dlErr || !audio) throw new Error(`Download failed: ${dlErr?.message}`);
       const name = seg.audio_path!.split('/').pop()!;
+      const vocab = await loadVocab(admin, seg.user_id);
       try {
-        heard = await listen(audio, name);
+        heard = await listen(audio, name, vocab);
         transcript = scriptOf(heard.utterances);
       } catch (e) {
         // Gemini busy or over its free limit: plain text without speakers is better than nothing.
         console.warn('listen failed, using whisper', seg.id, e instanceof Error ? e.message : e);
         heard = null;
-        transcript = await transcribe(audio, name);
+        transcript = await transcribe(audio, name, vocab);
       }
     }
 
@@ -312,4 +314,17 @@ async function forgetFor(
   await admin.from('digests').delete().eq('user_id', userId).in('day', [...days]);
   console.log('forgot by voice', ids.length, command);
   return ids.length;
+}
+
+/** The people this owner has been heard talking about most, so their names are spelled right. */
+// deno-lint-ignore no-explicit-any
+async function loadVocab(admin: any, userId: string): Promise<string[]> {
+  try {
+    const { data } = await admin.from('memories').select('title').eq('user_id', userId).eq('kind', 'person')
+      .order('created_at', { ascending: false }).limit(300);
+    return topPeople((data ?? []).map((p: { title: string }) => p.title));
+  } catch (e) {
+    console.warn('vocab load failed', e instanceof Error ? e.message : e);
+    return []; // never block listening on this
+  }
 }
