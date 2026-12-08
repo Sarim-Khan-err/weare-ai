@@ -1,0 +1,17 @@
+kiani_build Dfm5d2LMet0 views=5385
+CAPTION: The hottest AI wearables hackathon of the year is almost here. 🔥
+
+$15,000+ in prizes. A YC final interview for the winning team. One day to build something people haven’t seen before.
+
+On November 14, we’re bringing VexoHacks to @ycombinator in San Francisco for a full day of building with AI wearables, voice and vision.
+
+Bring your ideas. We’ll have Vexo bracelets ready for teams who want to build with our voice tech.
+
+Huge thanks to @openai , @googledeepmind , @elevenlabs , Stripe, @brexhq ,Mastra @minimax_ai.official and Superserve for making it happen.
+
+Limited capacity. Entry by application only. Apply before it’s too late.
+
+👉 https://events.ycombinator.com/vexohacks
+
+#AI #Wearables #VexoHacks
+SPEECH: Hey guys, it's Keani, Vikram, and Hayes from VEXO. This Saturday, November 14th, we're hosting the hottest AI wearable hackathon of the year at YC in San Francisco. You'll get to build with our very own bracelets. There are multiple tracks, vision, voice, and building with the world around you. We've got over $15,000 in prizes, including some really cool AI wearables, and the winning team also gets a YC final round interview. Our sponsors include OpenAI, Google DeepMind, Brex, Stripe, Mastra, and more of your favorite companies. Sign up now. Spots are limited. See you on Saturday.

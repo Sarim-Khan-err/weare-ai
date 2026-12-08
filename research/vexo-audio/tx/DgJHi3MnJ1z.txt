@@ -1,0 +1,9 @@
+tryvexoai DgJHi3MnJ1z views=692
+CAPTION: Jensen reads the “Top 5 Things.” Most of us can’t remember five things from yesterday.
+
+That’s where VEXO comes in. It remembers the conversations, so we can ask what mattered.
+
+Would you trade status meetings for a top-five email?
+
+#VEXO #FounderHabits #BuildInPublic
+SPEECH: Jensen Huang is back as NVIDIA CEO, and the habit he swears by is one most founders skip. It's not the leather jacket, it's not the 60 direct reports, it's not even this. I don't do one-on-ones, we don't do status reports. Instead, anyone can send him one email. If you send out email, and it's called Top 5 Things, whatever you observed or whatever you did, if you send it out, I'll read it. I read every single morning, a hundred or so, and I do it every day. Most of us can't remember five things from yesterday. I cheat. My vex-o-ban remembers my whole day, so I just ask it what I promised. So which habit wins? Top 5 things or no one-on-ones.

@@ -12,9 +12,11 @@ import { tabBarSpace, W, webTopSpace } from '@/constants/weare';
 import { dayLabel } from '@/lib/dates';
 import { generateDigest, loadDigest } from '@/lib/digest';
 import { mergePeople } from '@/lib/names';
+import { confirmDestructive } from '@/lib/confirm';
 import { processSegment } from '@/lib/segments';
 import {
   dayKey,
+  deleteMoment,
   listDays,
   loadDay,
   setDone,
@@ -90,6 +92,20 @@ export default function Today() {
     refresh();
   };
 
+  // Delete a moment: hide it at once, put it back if the delete fails.
+  const remove = (seg: DaySegment) =>
+    confirmDestructive(
+      'Delete this moment?',
+      'Its transcript, tasks, ideas and people will be deleted, and the day summary will be rewritten. This can’t be undone.',
+      'Delete',
+      () => {
+        setSegments((all) => all.filter((x) => x.id !== seg.id));
+        deleteMoment(seg.id)
+          .catch((e) => setError(e instanceof Error ? `Couldn’t delete: ${e.message}` : 'Couldn’t delete that moment.'))
+          .finally(refresh);
+      },
+    );
+
   // Tick/untick instantly, save in the background, roll back if the save fails.
   const patchDone = (id: string, done: boolean) =>
     setSegments((all) =>
@@ -154,7 +170,7 @@ export default function Today() {
           )}
 
           {segments.map((seg) => (
-            <Moment key={seg.id} seg={seg} onRetry={() => retry(seg.id)} onToggle={toggle} />
+            <Moment key={seg.id} seg={seg} onRetry={() => retry(seg.id)} onToggle={toggle} onDelete={() => remove(seg)} />
           ))}
         </View>
       </ScrollView>
@@ -290,10 +306,12 @@ function Moment({
   seg,
   onRetry,
   onToggle,
+  onDelete,
 }: {
   seg: DaySegment;
   onRetry: () => void;
   onToggle: (memoryId: string, done: boolean) => void;
+  onDelete: () => void;
 }) {
   const time = clockTime(new Date(seg.started_at));
   const by = (k: Memory['kind']) => seg.memories.filter((m) => m.kind === k);
@@ -310,6 +328,9 @@ function Moment({
         <Text style={s.time}>{time}</Text>
         {scene && <Text style={s.scene}>{scene}</Text>}
         {topic && <Text style={s.topic}>{topic.title.toUpperCase()}</Text>}
+        <Pressable onPress={onDelete} hitSlop={10} accessibilityLabel={`Delete moment at ${time}`} style={s.deleteBtn}>
+          <Text style={s.deleteText}>Delete</Text>
+        </Pressable>
       </View>
 
       <Glass strong radius={24} style={s.card}>
@@ -399,6 +420,8 @@ const s = StyleSheet.create({
     borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden',
   },
 
+  deleteBtn: { marginLeft: 'auto' },
+  deleteText: { color: W.muted, fontSize: 12 },
   scene: { color: W.muted, fontFamily: W.mono, fontSize: 9, letterSpacing: 1 },
   card: { padding: 20, gap: 14 },
   summary: { color: W.text, fontSize: 17, lineHeight: 25, fontWeight: '300' },

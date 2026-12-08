@@ -1,0 +1,3 @@
+kiani_build DfBCj-vs8RX views=33800
+CAPTION: 
+SPEECH: And that's how you build a VEX 2.0. New prints. Make sure it is clean. So the prints came out pretty good. The design has significantly improved because we got a lot of feedback. Some called it a TV. Wondering what this would be called. Still the same battery. So I'm just gonna prompt my cloud to actually flash the board. So the new app, we're going with this new interface before we had a picket dark mode. And now we're white mode. In real time, you can see it working. Testing, one, two, three. So this device is ready. As you remember, the last time you saw me super glowing stuff. At this time, you don't have to. If you want one for yourself, go to vexoai.com slash checkout.

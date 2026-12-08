@@ -6,7 +6,8 @@ import { AppState, Platform } from 'react-native';
 
 import { useCaptureMode } from '@/lib/capture-mode';
 import { onListenToggle } from '@/lib/listen-intent';
-import { processSegment, SPEECH_RECORDING, uploadSegment } from '@/lib/segments';
+import { drainOutbox, saveRecording } from '@/lib/outbox';
+import { SPEECH_RECORDING } from '@/lib/segments';
 
 import { everyMs } from '../../modules/weare-clock';
 
@@ -129,15 +130,13 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
         if (restart && !cancelled) await begin();
         if (uri) {
           if (keep) {
-            uploadSegment(uri, startedAt, endedAt, 'always_on')
-              .then((id) => {
-                setSaved((n) => n + 1);
-                deleteQuietly(uri);
-                return processSegment(id);
-              })
-              .catch(() => {}); // a failed upload shows as a failed moment in Today
+            // Kept on the phone first, then uploaded; offline chunks wait in the outbox.
+            saveRecording(uri, startedAt, endedAt, 'always_on')
+              .then(() => setSaved((n) => n + 1))
+              .catch(() => {});
           } else {
             deleteQuietly(uri);
+            if (restart) drainOutbox().catch(() => {}); // a quiet chunk: good moment to send anything queued
           }
         }
       } catch {

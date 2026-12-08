@@ -1,0 +1,7 @@
+tryvexoai DgKQNp4PmNS views=2910
+CAPTION: We launched a Mac App.
+
+I asked it, “Who did I talk to three days ago?” It pulled up the conversations I’d recorded on my VEXO Band and showed me who I spoke to and what we talked about.
+
+11 days till Demo Day. #buildinginpublic
+SPEECH: 11 days until the demo day and today we shipped the Vexo Mac app. Let me show you how it works. Everything that happens on my Vexo that's being recorded here is in sync with my Mac app. I can simply ask, who did I talk to three days ago? And there you go. All my memories that are recorded with my Vexo band that are still on the app now are available on the Vexo app.

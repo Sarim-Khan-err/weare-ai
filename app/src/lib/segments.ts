@@ -23,35 +23,53 @@ export const SPEECH_RECORDING: RecordingOptions = {
 /**
  * Upload one recording to the private `audio` bucket and create its segments row.
  * Path is `{user_id}/{segment_id}.{ext}`, which the storage policy requires.
- * The row is created first so a failed upload leaves a visible 'failed' row, not orphan audio.
+ *
+ * Safe to retry with the same `id` (the offline outbox does): the row is created once, and if a
+ * previous attempt already got the audio processed, nothing is uploaded again. If the upload
+ * fails the row is removed, so the caller (which still has the file) can simply try again later.
  */
-export async function uploadSegment(uri: string, startedAt: Date, endedAt: Date, mode: CaptureMode) {
+export async function uploadSegment(
+  uri: string,
+  startedAt: Date,
+  endedAt: Date,
+  mode: CaptureMode,
+  id: string = randomUUID(),
+) {
   const { data: auth } = await supabase.auth.getUser();
   const userId = auth.user?.id;
   if (!userId) throw new Error('Not signed in.');
 
-  const id = randomUUID();
   const path = `${userId}/${id}.${AUDIO_FORMAT.ext}`;
 
-  const { error: rowError } = await supabase.from('segments').insert({
-    id,
-    user_id: userId,
-    started_at: startedAt.toISOString(),
-    ended_at: endedAt.toISOString(),
-    capture_mode: mode,
-    status: 'uploaded',
-    audio_path: path,
-  });
-  if (rowError) throw rowError;
+  const existing = await supabase.from('segments').select('status').eq('id', id).maybeSingle();
+  if (existing.error) throw existing.error;
+  if (existing.data && existing.data.status !== 'uploaded' && existing.data.status !== 'failed') {
+    return id; // already being processed or done by an earlier attempt
+  }
+  if (!existing.data) {
+    const { error: rowError } = await supabase.from('segments').insert({
+      id,
+      user_id: userId,
+      started_at: startedAt.toISOString(),
+      ended_at: endedAt.toISOString(),
+      capture_mode: mode,
+      status: 'uploaded',
+      audio_path: path,
+    });
+    if (rowError) throw rowError;
+  }
 
   const body = await (await fetch(uri)).arrayBuffer();
   const { error: uploadError } = await supabase.storage
     .from('audio')
-    .upload(path, body, { contentType: AUDIO_FORMAT.type, upsert: false });
+    .upload(path, body, { contentType: AUDIO_FORMAT.type, upsert: true });
 
   if (uploadError) {
-    await supabase.from('segments').update({ status: 'failed', audio_path: null }).eq('id', id);
+    await supabase.from('segments').delete().eq('id', id);
     throw uploadError;
+  }
+  if (existing.data?.status === 'failed') {
+    await supabase.from('segments').update({ status: 'uploaded', audio_path: path }).eq('id', id);
   }
   return id;
 }

@@ -9,7 +9,7 @@ import { Glass, GlassScreen } from '@/components/glass';
 import { emberGlow, tabBarSpace, W, webTopSpace } from '@/constants/weare';
 import { useAlwaysOn } from '@/lib/always-on';
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
-import { processSegment, uploadSegment } from '@/lib/segments';
+import { saveRecording } from '@/lib/outbox';
 import { useElapsed } from '@/lib/use-elapsed';
 import { useRecorder } from '@/lib/use-recorder';
 
@@ -19,11 +19,14 @@ export default function Capture() {
   const rec = useRecorder((uri, start, end) => {
     const secs = Math.round((end.getTime() - start.getTime()) / 1000);
     setLastSaved(`${secs}s captured · saving…`);
-    uploadSegment(uri, start, end, mode)
-      .then((id) => {
-        setLastSaved(`${secs}s saved · see it in Today`);
-        processSegment(id).catch(() => {}); // status is tracked on the row; Today shows failures
-      })
+    saveRecording(uri, start, end, mode)
+      .then((r) =>
+        setLastSaved(
+          r.status === 'saved'
+            ? `${secs}s saved · see it in Today`
+            : `${secs}s kept on your phone · uploads when you're back online`,
+        ),
+      )
       .catch((e) => setLastSaved(`Not saved: ${e instanceof Error ? e.message : 'upload failed'}`));
   });
   const { stop } = rec;

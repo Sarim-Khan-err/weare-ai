@@ -2,7 +2,6 @@ import * as Clipboard from 'expo-clipboard';
 import { useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { confirmDestructive } from '@/lib/confirm';
 import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/components/side-drawer';
 import { AuraOrb } from '@/components/aura-orb';
 import { Glass, GlassScreen } from '@/components/glass';
@@ -354,16 +354,8 @@ function IconButton(props: { label: string; onPress: () => void; disabled?: bool
   );
 }
 
-/** Confirm before deleting. Alert is a no-op on web, so use the browser's confirm there. */
 function confirmDelete(title: string, onDelete: () => void) {
-  if (Platform.OS === 'web') {
-    if (window.confirm(`Delete “${title}”? This can’t be undone.`)) onDelete();
-    return;
-  }
-  Alert.alert('Delete chat?', `“${title}” will be deleted. This can’t be undone.`, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: onDelete },
-  ]);
+  confirmDestructive('Delete chat?', `“${title}” will be deleted. This can’t be undone.`, 'Delete', onDelete);
 }
 
 // ---- Drawn glyphs, so we need no icon library.

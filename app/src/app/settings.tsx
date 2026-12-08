@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -6,11 +7,40 @@ import { Glass, GlassScreen } from '@/components/glass';
 import { tabBarSpace, W, webTopSpace } from '@/constants/weare';
 import { useAuth } from '@/lib/auth';
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
+import { confirmDestructive } from '@/lib/confirm';
+import { forgetRecent } from '@/lib/timeline';
+
+const FORGET_OPTIONS = [
+  { minutes: 15, label: '15 minutes' },
+  { minutes: 60, label: '1 hour' },
+  { minutes: 120, label: '2 hours' },
+];
 
 export default function Settings() {
   const { mode, setMode } = useCaptureMode();
   const { session, signOut } = useAuth();
   const email = session?.user.email;
+  const [forgetNote, setForgetNote] = useState<string | null>(null);
+  const [forgetting, setForgetting] = useState(false);
+
+  const forget = (minutes: number, label: string) =>
+    confirmDestructive(
+      `Forget the last ${label}?`,
+      'Every moment recorded in that time is deleted, with its transcript, tasks and people. This can’t be undone.',
+      'Forget',
+      async () => {
+        setForgetting(true);
+        setForgetNote(null);
+        try {
+          const n = await forgetRecent(minutes);
+          setForgetNote(n === 0 ? `Nothing was recorded in the last ${label}.` : `Forgot ${n} moment${n === 1 ? '' : 's'}.`);
+        } catch (e) {
+          setForgetNote(`Couldn’t forget: ${e instanceof Error ? e.message : 'try again'}.`);
+        } finally {
+          setForgetting(false);
+        }
+      },
+    );
 
   return (
     <GlassScreen light="corner">
@@ -41,6 +71,24 @@ export default function Settings() {
               );
             })}
           </View>
+
+          <Text style={s.section}>PRIVACY</Text>
+          <Glass strong radius={24} style={s.card}>
+            <Text style={s.cardTitle}>Forget the last…</Text>
+            <View style={s.forgetRow}>
+              {FORGET_OPTIONS.map((o) => (
+                <Pressable
+                  key={o.minutes}
+                  disabled={forgetting}
+                  onPress={() => forget(o.minutes, o.label)}
+                  accessibilityLabel={`Forget the last ${o.label}`}
+                  style={({ pressed }) => [s.forgetChip, (pressed || forgetting) && s.pressed]}>
+                  <Text style={s.forgetText}>{o.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {forgetNote && <Text style={s.note}>{forgetNote}</Text>}
+          </Glass>
 
           <Text style={s.section}>ACCOUNT</Text>
           <Glass strong radius={24} style={s.card}>
@@ -94,6 +142,10 @@ const s = StyleSheet.create({
   radioOn: { backgroundColor: W.accent, borderColor: W.accent },
   radioCheck: { color: W.onAccent, fontSize: 13, fontWeight: '700' },
 
+  forgetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  forgetChip: { borderRadius: 999, borderWidth: 1, borderColor: W.line, paddingVertical: 8, paddingHorizontal: 14 },
+  forgetText: { color: W.text, fontSize: 14 },
+  note: { color: W.muted, fontSize: 13 },
   accountRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: W.glow, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: W.accent, fontSize: 18, fontWeight: '600' },

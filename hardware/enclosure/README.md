@@ -1,0 +1,34 @@
+# Ezo band pod: 3D-print enclosures
+
+`python make_pods.py` regenerates everything in `out/`. `python fitcheck.py` checks that the battery and board fit inside. All sizes are in mm.
+
+| Design | Pod (L×W×H) | With strap bars | Top |
+|---|---|---|---|
+| pebble | 42 × 30 × 14 | 53 × 30 × 14 | row of 8 LED dots |
+| tile | 36 × 36 × 14 | 47 × 36 × 14 | 14 mm round window for a translucent "orb" disc |
+
+The capsule design was dropped: its round ends can't hold the XIAO.
+
+## Strap mount (changed 2026-12-08)
+The old loops under the lid added about 5 mm. The lid now extends past each end of the pod into a **strap bar with a slot**, like Whoop and Vexo. Each half of a two-piece strap threads through a slot and folds back (sewn or hook-and-loop). Nothing sits under the pod, so the skin-side sensor window stays clear and the bars add no thickness. The slot fits a strap up to 24.5 mm wide and 2.0 mm thick (`STRAP_W`, `STRAP_T`).
+
+## Parts
+- `*_shell.stl`: the top shell. It has the USB-C slot lined up with the XIAO's port, a side button hole and 2 microphone holes.
+- `*_lid.stl`: the bottom plate. It has the lip, a heart-rate sensor window and the two strap bars.
+- `*.glb`: the assembled model for Blender.
+
+## What has been checked
+- [x] Every part is a closed, watertight solid, so it can be sliced.
+- [x] A 402030 LiPo (30×20×4.2) on the lid plus a XIAO ESP32-S3 (21×17.8×3.6) stacked on top, with the USB-C end against the wall, don't touch the shell or lid in either design (`fitcheck.py`).
+- [ ] **Microphones.** An INMP441 breakout board (about 14 mm round) does **not** fit with the stack. Use the XIAO ESP32-S3 **Sense** (its PDM mic is on the add-on board; leave the camera off), or a bare INMP441 chip on a small flex board.
+- [ ] Vibration motor and button are not placed yet.
+- [ ] The strap bars are 2 mm × 2.4 mm in cross-section, which may be weak in PETG. Make a test print and pull test, and set `BAR` to 3 if one flexes.
+- [ ] Physical test print and test fit.
+
+## Why 14 mm, when Vexo is about 10 mm
+Vexo ships a custom PCB. A XIAO stacked on a 4 mm battery needs about 14 mm here, and a 3 mm battery only saves 0.5 mm. Getting to 10 mm needs our own board. That is the next hardware step after the prototype works.
+
+## Printing
+- Resin (SLA) gives the smoothest result. For FDM, use PETG with 0.12 mm layers.
+- Print the shell top-down and the lid flat, with the bars on the bed.
+- Clearance is 0.2 mm per side (`CLEAR`).

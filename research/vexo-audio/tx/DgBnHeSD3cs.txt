@@ -1,0 +1,14 @@
+realharismalik DgBnHeSD3cs views=2835
+CAPTION: The idea was a conversation. Under 3 weeks later, it was production-ready hardware.
+
+Bill of materials: same day.
+First build deadline: 7 days.
+
+Here’s how we turned “we should build this” into VEXO.
+
+Building with @kiani_build @vikramnarra @tryvexoai.
+
+Meet the band → vexoai.com
+
+#BuildInPublic #HardwareStartup #VEXO
+SPEECH: The day we had the idea for VEXO, me and Vikram had this conversation in the group chat and then we were like, we had the bill of material made the same day we had the idea. So the execution time was like, we were like, we're going to build this next week and we were so ambitious, a little delusional too that we're going to have this built in a week. But I feel like those ambitious deadlines were the reasons, were the reason why we were able to get a prototype and then now a production ready unit in less than three weeks. So in terms of how hardware challenges, I feel like our approach has always been like, just set up very very ambitious timelines and then just work as hard as we can because that's something that we have control over.

@@ -1,0 +1,7 @@
+tryvexoai DgGT1c1ioIN views=3236
+CAPTION: 12 days till Demo Day. We ordered a chicken sandwich with Vexo.
+
+Ask from your wrist, approve the order, and let Vexo handle the DoorDash part. Here’s the demo.
+
+@vikramnarra @kiani_build @tryvexoai
+SPEECH: This is the first sandwich to have ever been ordered on this device We have 12 more days to demo day and I just integrated doordash into Vexo Hey Vexo, can you order me a pop-up chicken sandwich on doordash? And the first thing is gonna ask me is what address do I want to ship to? I want to select the address is gonna go find the item find the store place an order put in my cart And once it's done all of that is gonna ask me if I want to make the order now I was asking for what size and drinks I want Cajun price and Sprite Okay orders made it to my cart. I can actually open doordash right now I can show you so I click approve now, and it was just ordered That's how you order a pop-up chicken sandwich off the doordash If you guys want your own chicken sandwich go to VexoAA.com and order yours now You can clip that right?

@@ -12,6 +12,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { AlwaysOnProvider } from '@/lib/always-on';
 import { CaptureModeProvider } from '@/lib/capture-mode';
 import { backfillSearchVectors } from '@/lib/maintenance';
+import { drainOutbox } from '@/lib/outbox';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -39,7 +40,9 @@ function Gate() {
 
   // Background upkeep once per sign-in / app start. Failures are harmless and retried next time.
   useEffect(() => {
-    if (userId) backfillSearchVectors().catch(() => {});
+    if (!userId) return;
+    drainOutbox().catch(() => {}); // recordings kept on the phone while offline
+    backfillSearchVectors().catch(() => {});
   }, [userId]);
   if (loading) return <View style={{ flex: 1, backgroundColor: W.bg }} />;
   if (!session) return <SignIn />;

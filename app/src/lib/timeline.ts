@@ -1,4 +1,5 @@
 import { dayKey } from '@/lib/dates';
+import { forgetSince, planForget, type ForgettableSegment } from '@/lib/forget-plan';
 import { supabase } from '@/lib/supabase';
 
 export { dayKey };
@@ -83,4 +84,43 @@ export async function listDays(): Promise<DayEntry[]> {
     else days.set(key, { key, date: new Date(d.getFullYear(), d.getMonth(), d.getDate()), moments: 1 });
   }
   return [...days.values()];
+}
+
+/**
+ * Permanently remove moments: their extracted memories, any audio still in storage,
+ * the segment rows, and the saved summaries of the days they were on (those would
+ * otherwise keep mentioning what was forgotten). RLS limits all of it to the user's own rows.
+ */
+async function forgetSegments(segments: ForgettableSegment[]) {
+  const plan = planForget(segments, dayKey);
+  if (plan.segmentIds.length === 0) return 0;
+  // memories.segment_id is "on delete set null", so delete them explicitly first.
+  const mem = await supabase.from('memories').delete().in('segment_id', plan.segmentIds);
+  if (mem.error) throw mem.error;
+  if (plan.audioPaths.length) {
+    const st = await supabase.storage.from('audio').remove(plan.audioPaths);
+    if (st.error) throw st.error;
+  }
+  const seg = await supabase.from('segments').delete().in('id', plan.segmentIds);
+  if (seg.error) throw seg.error;
+  const dig = await supabase.from('digests').delete().in('day', plan.days);
+  if (dig.error) throw dig.error;
+  return plan.segmentIds.length;
+}
+
+/** Delete one moment. */
+export async function deleteMoment(id: string) {
+  const { data, error } = await supabase.from('segments').select('id, started_at, audio_path').eq('id', id);
+  if (error) throw error;
+  return forgetSegments(data ?? []);
+}
+
+/** "Forget the last N minutes": delete every moment that started since then. Returns how many. */
+export async function forgetRecent(minutes: number) {
+  const { data, error } = await supabase
+    .from('segments')
+    .select('id, started_at, audio_path')
+    .gte('started_at', forgetSince(minutes).toISOString());
+  if (error) throw error;
+  return forgetSegments(data ?? []);
 }

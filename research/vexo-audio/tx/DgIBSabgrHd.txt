@@ -1,0 +1,5 @@
+tryvexoai DgIBSabgrHd views=145
+CAPTION: The boards are coming. Now the firmware has to be ready.
+
+@realharismalik @vikramnarra @kiani_build
+SPEECH: I don't know, I have no idea if it'll work. Very excited, just tomorrow we're getting our actual boards. We have locked the supplier, paid them, confirmed. We'll have the enclosure, about 27 floors under. Once we validate that the software is on the board, then we'll assemble them. But the thing is, it's going to give us the details about the implodes. I have the weekend, I have two days to do it. We have a stable version of firmware, I have no idea if it'll work, but I'll look at it first.

@@ -1,0 +1,9 @@
+tryvexoai DgRueoCJHon views=3441
+CAPTION: Now you can control your AI agents even with your laptop closed.
+
+I asked Codex how the demo was going, right from my wrist with VEXO.
+
+9 days until Demo Day.
+
+#BuildingInPublic
+SPEECH: We're nine days away from demo day and today we shipped a Mac app. Now you can control all your AI agents like Claude, Grog and Codex right from your wrist. And the coolest part is that it works even when your laptop is turned off. Hey Vexo, can you go on my Codex terminal and tell it that the demo is going great? It works. Got it.

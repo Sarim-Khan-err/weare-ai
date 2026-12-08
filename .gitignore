@@ -10,3 +10,7 @@ backend/supabase/.temp/
 # OS
 .DS_Store
 Thumbs.db
+
+# Downloaded competitor reels (large, third-party)
+research/vexo-audio/*.mp4
+research/vexo-audio/*.info.json

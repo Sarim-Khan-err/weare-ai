@@ -1,0 +1,7 @@
+tryvexoai DgReonWAIgI views=377
+CAPTION: Vikram left Amazon to build VEXO, an AI wristband that remembers your conversations so you can come back to the details later.
+
+What’s one conversation you’d want to be able to pull up again?
+
+#VEXO #buildinpublic
+SPEECH: This is Vikram. He's helping build something that could change the way we interact with AI. After working at companies like Amazon and Shopify, he's now building Vexo, an AI that remembers the little things about you. And here's a real moment that showed him what Vexo could do. Careful remembers everything that anyone says, and any time I'm having a conversation, and I'm like, they'll give me useful insight. It's like if Chad JPG was listening to me my whole day, and whenever he thought that I was saying something wrong or something that I'd be getting advice to, he would come in and tell me.

@@ -1,0 +1,5 @@
+realharismalik DgbHcpMsZws views=949
+CAPTION: Today we shipped VEXO bots
+
+3 days til Demo Day
+SPEECH: We're three days out from demo day and today we shipped VEXO bots. They're AI agents in the cloud or on your computer that use all your connected apps. This one checks my meetings and emails before I even wake up and tells me what's waiting on me. This one manages my inbox, sorts my mail, flags what's urgent and drafts replies. This one watches my JIRA and GitHub and when a ticket is assigned to me it gets started on a PR. This one looks at my workouts, sleep and recovery and plans next week's training and meals. Set it up once and never think about it again. With over 2,000 different connectors you can build any bot you want. Comment down below what features you think we should build next and follow for more.

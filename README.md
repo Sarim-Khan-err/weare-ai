@@ -19,11 +19,14 @@ A personal AI memory. It listens through your day, remembers conversations, idea
 | **Capture** | Record a moment. Three modes in Settings: Session (tap on/off), Hold to talk, Always on (Android: listens in the background with a notification, keeps only speech, drops silence on the phone) |
 | **Today** | The day as a timeline: summary of the day, each moment with tasks (tick off), ideas, people and who said what. ☰ browses previous days |
 | **Ask** | Chat with your memory, by text or voice. Streamed, cited answers; chat history in the ☰ sidebar |
-| **Settings** | Capture mode, account, sign out |
+| **Settings** | Capture mode, **Forget the last 15 min / 1 h / 2 h**, account, sign out |
 
 UX rule: every interaction works the way people already know from apps like Claude/ChatGPT. Keep it simple.
 
 ## Pipeline
+
+On the phone every recording is first kept in an outbox folder in app storage, then uploaded; with no connection it waits and is sent on the next app start, recording or always-on chunk (`lib/outbox.ts`). Moments can be deleted from Today; deleting removes their memories, any stored audio and that day's saved summary.
+
 
 mic → recording → Supabase Storage (private) → `process-segment`: Whisper (Groq) → transcript in English / Roman Urdu → Gemini (Groq fallback) extracts summary, tasks, ideas, people, topics, events → search vectors → audio deleted.
 
