@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Conversation, sceneLabel, SideTalk } from '@/components/conversation';
@@ -15,6 +15,8 @@ import { mergePeople } from '@/lib/names';
 import { confirmDestructive } from '@/lib/confirm';
 import { processSegment } from '@/lib/segments';
 import { syncReminders } from '@/lib/reminders';
+import { addToCalendar } from '@/lib/add-to-calendar';
+import { momentText } from '@/lib/share-text';
 import {
   dayKey,
   deleteMoment,
@@ -365,7 +367,16 @@ function Moment({
         <Text style={s.time}>{time}</Text>
         {scene && <Text style={s.scene}>{scene}</Text>}
         {topic && <Text style={s.topic}>{topic.title.toUpperCase()}</Text>}
-        <Pressable onPress={onDelete} hitSlop={10} accessibilityLabel={`Delete moment at ${time}`} style={s.deleteBtn}>
+        {seg.status === 'extracted' && (
+          <Pressable
+            onPress={() => Share.share({ message: momentText(seg) }).catch(() => {})}
+            hitSlop={10}
+            accessibilityLabel={`Share moment at ${time}`}
+            style={s.shareBtn}>
+            <Text style={s.deleteText}>Share</Text>
+          </Pressable>
+        )}
+        <Pressable onPress={onDelete} hitSlop={10} accessibilityLabel={`Delete moment at ${time}`} style={seg.status === 'extracted' ? s.deleteNext : s.deleteBtn}>
           <Text style={s.deleteText}>Delete</Text>
         </Pressable>
       </View>
@@ -389,9 +400,15 @@ function Moment({
                 </View>
                 <Text style={[s.lineText, m.done && s.lineDone]}>{m.title}</Text>
                 {m.due_at && (
-                  <Text style={s.due}>
-                    {new Date(m.due_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
-                  </Text>
+                  <Pressable
+                    onPress={() => addToCalendar(m.title, m.due_at!, m.details).catch(() => {})}
+                    disabled={Platform.OS === 'web'}
+                    hitSlop={8}
+                    accessibilityLabel={`Add ${m.title} to calendar`}>
+                    <Text style={[s.due, s.dueLink]}>
+                      {new Date(m.due_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ＋
+                    </Text>
+                  </Pressable>
                 )}
               </Pressable>
             ))}
@@ -458,6 +475,9 @@ const s = StyleSheet.create({
   },
 
   deleteBtn: { marginLeft: 'auto' },
+  shareBtn: { marginLeft: 'auto' },
+  deleteNext: { marginLeft: 14 },
+  dueLink: { textDecorationLine: 'underline' },
   deleteText: { color: W.muted, fontSize: 12 },
   scene: { color: W.muted, fontFamily: W.mono, fontSize: 9, letterSpacing: 1 },
   card: { padding: 20, gap: 14 },
