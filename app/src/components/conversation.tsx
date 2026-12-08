@@ -39,6 +39,9 @@ export function SideTalk({ seg }: { seg: DaySegment }) {
 // Warm, distinct name colours (no purple/blue, per the brand).
 const VOICES = ['#E0561B', '#B8860B', '#C2410C', '#7A5C3E', '#D7261A', '#A16207'];
 
+/** The server labels the owner's own lines "Me" once they have recorded a voice sample. */
+const isMe = (speaker: string) => speaker.trim().toLowerCase() === 'me';
+
 /** "Show conversation": the full script as speaker bubbles, like a chat. */
 export function Conversation({ seg }: { seg: DaySegment }) {
   const [open, setOpen] = useState(false);
@@ -69,15 +72,16 @@ export function Conversation({ seg }: { seg: DaySegment }) {
         <View style={s.lines}>
           {groups.map(({ first, texts }, i) => {
             const side = first.thread !== mainId;
+            const me = isMe(first.speaker);
             return (
-              <View key={i} style={[s.bubbleRow, side && s.sideBubbleRow]}>
-                <Text style={s.who}>
-                  <Text style={[s.speaker, { color: color(first.speaker) }]}>{first.speaker}</Text>
+              <View key={i} style={[s.bubbleRow, side && s.sideBubbleRow, me && s.meRow]}>
+                <Text style={[s.who, me && s.meWho]}>
+                  <Text style={[s.speaker, { color: me ? W.accent : color(first.speaker) }]}>{me ? 'You' : first.speaker}</Text>
                   {first.to && first.to !== 'unknown' ? <Text style={s.to}>{`  → ${first.to}`}</Text> : null}
                   {side ? <Text style={s.to}>{`  · ${threadTitle(first.thread) ?? 'side talk'}`}</Text> : null}
                   {first.at ? <Text style={s.at}>{`  ${first.at}`}</Text> : null}
                 </Text>
-                <View style={[s.bubble, side && s.sideBubble]}>
+                <View style={[s.bubble, side && s.sideBubble, me && s.meBubble]}>
                   <Text style={s.bubbleText}>{texts.join(' ')}</Text>
                 </View>
               </View>
@@ -109,6 +113,10 @@ const s = StyleSheet.create({
     alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.6)', borderWidth: 1, borderColor: W.line,
     borderRadius: 16, borderTopLeftRadius: 4, paddingVertical: 8, paddingHorizontal: 12,
   },
+  // Your own lines sit on the right, like your messages in a chat.
+  meRow: { alignSelf: 'flex-end', alignItems: 'flex-end' },
+  meWho: { textAlign: 'right' },
+  meBubble: { alignSelf: 'flex-end', backgroundColor: W.glow, borderColor: 'transparent', borderTopLeftRadius: 16, borderTopRightRadius: 4 },
   sideBubble: { backgroundColor: 'transparent', borderStyle: 'dashed' },
   bubbleText: { color: W.text, fontSize: 14, lineHeight: 20 },
 });
