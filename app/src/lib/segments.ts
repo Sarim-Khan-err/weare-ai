@@ -11,13 +11,16 @@ export const AUDIO_FORMAT = Platform.OS === 'web'
   : { ext: 'm4a', type: 'audio/mp4' };
 
 /**
- * Recording settings tuned for speech: mono at 64 kbps (about 0.5 MB a minute). Plenty for
- * transcription, and small enough to upload quickly on mobile data.
+ * Recording settings tuned for speech: mono AAC at 16 kHz and 24 kbps, about 0.18 MB a minute
+ * (a third of the old 64 kbps / 44.1 kHz). Speech models listen at 16 kHz anyway (Whisper resamples
+ * to 16 kHz; Gemini downsamples audio to 16 kbps), so nothing they use is lost, and a full day of
+ * talk costs far less mobile data.
  */
 export const SPEECH_RECORDING: RecordingOptions = {
   ...RecordingPresets.HIGH_QUALITY,
   numberOfChannels: 1,
-  bitRate: 64_000,
+  sampleRate: 16_000,
+  bitRate: 24_000,
 };
 
 /**

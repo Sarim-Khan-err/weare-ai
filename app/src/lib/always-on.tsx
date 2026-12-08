@@ -8,6 +8,7 @@ import { useCaptureMode } from '@/lib/capture-mode';
 import { onListenToggle } from '@/lib/listen-intent';
 import { drainOutbox, saveRecording } from '@/lib/outbox';
 import { SPEECH_RECORDING } from '@/lib/segments';
+import { FRAME_MS, newVad, vadStep } from '@/lib/vad';
 
 import { everyMs } from '../../modules/weare-clock';
 
@@ -15,19 +16,18 @@ import { everyMs } from '../../modules/weare-clock';
  * Always-on capture.
  *
  * The mic records continuously (an Android foreground service keeps it alive with the screen off,
- * shown as a notification). A tiny voice-activity check reads the mic level twice a second:
+ * shown as a notification). A voice-activity check (lib/vad.ts) reads the mic level 5 times a second
+ * and only counts sound that rises and falls like speech, so fans, traffic and hum are ignored:
  * - a stretch of audio is cut into a "moment" once people stop talking for SILENCE_CUT_MS,
  *   or after MAX_CHUNK_MS, whichever comes first;
  * - moments with less than MIN_SPEECH_MS of speech are thrown away on the phone,
  *   so silence and background noise never leave the device.
  */
-const TICK_MS = 500;
+const TICK_MS = FRAME_MS;
 const SILENCE_CUT_MS = 25_000;
 const MAX_CHUNK_MS = 5 * 60_000;
 const IDLE_RESET_MS = 90_000; // restart an all-silent recording so files stay small
-const MIN_SPEECH_MS = 3_000;
-const SPEECH_MARGIN_DB = 12; // louder than the room's noise floor by this much = speech
-const SPEECH_FLOOR_DB = -50; // never treat anything quieter than this as speech
+const MIN_SPEECH_MS = 1_200; // short enough to keep "Remind me to call Ammi"
 
 const OPTIONS: RecordingOptions = { ...SPEECH_RECORDING, isMeteringEnabled: true };
 
@@ -64,7 +64,7 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
     chunkStart: 0,
     speechMs: 0,
     lastSpeech: 0,
-    noiseFloor: -60,
+    vad: newVad(),
   });
 
   // Restore "on" from last time, so a restart of the app keeps listening. Also re-check whenever the
@@ -179,9 +179,7 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
       if (!e.running || e.busy) return;
       const now = Date.now();
       const level = recorder.getStatus().metering ?? -160;
-      // Slowly track the room's noise floor (falls fast, rises slowly).
-      e.noiseFloor = level < e.noiseFloor ? level : e.noiseFloor + (level - e.noiseFloor) * 0.01;
-      const speaking = level > Math.max(SPEECH_FLOOR_DB, e.noiseFloor + SPEECH_MARGIN_DB);
+      const speaking = vadStep(e.vad, level);
       if (speaking) {
         e.speechMs += TICK_MS;
         e.lastSpeech = now;

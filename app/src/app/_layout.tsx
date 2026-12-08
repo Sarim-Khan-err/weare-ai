@@ -12,7 +12,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { AlwaysOnProvider } from '@/lib/always-on';
 import { CaptureModeProvider } from '@/lib/capture-mode';
 import { backfillSearchVectors } from '@/lib/maintenance';
-import { drainOutbox } from '@/lib/outbox';
+import { drainOutbox, uploadWhenOnline } from '@/lib/outbox';
 import { openTodayOnTap, syncReminders } from '@/lib/reminders';
 
 SplashScreen.preventAutoHideAsync();
@@ -49,7 +49,11 @@ function Gate() {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') syncReminders();
     });
-    return () => sub.remove();
+    const stopWatching = uploadWhenOnline();
+    return () => {
+      sub.remove();
+      stopWatching();
+    };
   }, [userId]);
   useEffect(() => openTodayOnTap(), []);
   if (loading) return <View style={{ flex: 1, backgroundColor: W.bg }} />;

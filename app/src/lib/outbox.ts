@@ -1,5 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
+import { addNetworkStateListener, getNetworkStateAsync, NetworkStateType } from 'expo-network';
 import { Platform } from 'react-native';
 
 import type { CaptureMode } from '@/lib/capture-mode';
@@ -13,6 +15,47 @@ import { AUDIO_FORMAT, processSegment, uploadSegment } from '@/lib/segments';
  * next always-on chunk. Nothing is lost when offline. On web, recordings are uploaded directly.
  */
 const dir = () => new Directory(Paths.document, 'outbox');
+
+/*
+ * "Upload on Wi-Fi only": recordings wait on the phone until Wi-Fi, to save mobile data.
+ * Off by default (moments show up sooner).
+ */
+const WIFI_ONLY_KEY = 'ezo.wifiOnly';
+let wifiOnly: boolean | null = null;
+
+export async function getWifiOnly(): Promise<boolean> {
+  wifiOnly ??= (await AsyncStorage.getItem(WIFI_ONLY_KEY).catch(() => null)) === '1';
+  return wifiOnly;
+}
+
+export async function setWifiOnly(v: boolean) {
+  wifiOnly = v;
+  await AsyncStorage.setItem(WIFI_ONLY_KEY, v ? '1' : '0').catch(() => {});
+  if (!v) drainOutbox().catch(() => {});
+}
+
+/** May we upload right now? Always yes, unless Wi-Fi only is on and we're on mobile data. */
+async function canUpload(): Promise<boolean> {
+  if (!(await getWifiOnly())) return true;
+  try {
+    const net = await getNetworkStateAsync();
+    return net.type === NetworkStateType.WIFI || net.type === NetworkStateType.ETHERNET;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Upload whatever is waiting as soon as the phone gets a connection back (signal returns after the
+ * metro or a basement, or Wi-Fi joins), not only at the next recording. Returns an unsubscribe.
+ */
+export function uploadWhenOnline(): () => void {
+  if (Platform.OS === 'web') return () => {};
+  const sub = addNetworkStateListener((net) => {
+    if (net.isConnected) drainOutbox().catch(() => {});
+  });
+  return () => sub.remove();
+}
 
 export type SaveResult = { status: 'saved'; id: string } | { status: 'queued' };
 
@@ -35,7 +78,7 @@ export async function saveRecording(uri: string, startedAt: Date, endedAt: Date,
   new File(uri).moveSync(new File(box, `${entry.id}.${entry.ext}`));
   new File(box, `${entry.id}.json`).writeSync(JSON.stringify(entry));
 
-  const sent = await sendOne(entry);
+  const sent = (await canUpload()) && (await sendOne(entry));
   return sent ? { status: 'saved', id: entry.id } : { status: 'queued' };
 }
 
@@ -67,7 +110,7 @@ export function drainOutbox(): Promise<number> {
   draining ??= (async () => {
     try {
       const box = dir();
-      if (!box.exists) return 0;
+      if (!box.exists || !(await canUpload())) return 0;
       const entries: OutboxEntry[] = [];
       for (const f of box.list()) {
         if (!(f instanceof File) || !f.name.endsWith('.json')) continue;
