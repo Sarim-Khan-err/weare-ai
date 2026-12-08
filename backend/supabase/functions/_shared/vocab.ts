@@ -25,6 +25,16 @@ export const PAKISTANI_PLACES = [
   'NUST', 'LUMS', 'FAST', 'COMSATS', 'IBA', 'UET', 'GIKI', 'NED', 'PU', 'Aga Khan', 'Ezo',
 ];
 
+/** Work words founders and students mix into Urdu that speech-to-text mangles ("biztek" for pitch deck). */
+export const WORK_WORDS = [
+  'pitch deck', 'investor', 'startup', 'MVP', 'prototype', 'demo', 'deadline', 'meeting', 'follow-up',
+  'client', 'proposal', 'invoice', 'budget', 'funding', 'seed round', 'incubator', 'NIC', 'hackathon',
+  'presentation', 'assignment', 'quiz', 'midterm', 'final', 'semester', 'lab', 'viva', 'FYP', 'GPA',
+  'enclosure', 'test print', '3D print', 'PCB', 'Arduino', 'ESP32', 'XIAO', 'Raspberry Pi', 'sensor',
+  'firmware', 'app', 'backend', 'frontend', 'API', 'server', 'database', 'GitHub', 'Figma', 'Canva',
+  'WhatsApp', 'Zoom', 'Google Meet', 'Excel', 'PowerPoint', 'LinkedIn', 'Instagram', 'Huawei',
+];
+
 const MAX_HEARD = 30;
 const ROLES = /^(teacher|speaker\b.*|someone|unknown|me|you|everyone|friend|boss|client|mom|dad|ammi|abbu)$/i;
 
@@ -44,7 +54,7 @@ export function topPeople(peopleHeard: string[]): string[] {
 
 /** Short list for Whisper's prompt (it only reads ~224 tokens): this owner's people, then a few places. */
 export function whisperNames(people: string[]): string {
-  const words = [...people, 'Ezo', 'NUST', 'LUMS', 'Lahore', 'Karachi', 'Islamabad'];
+  const words = [...people, 'Ezo', 'NUST', 'LUMS', 'Lahore', 'Karachi', 'Islamabad', 'pitch deck', 'prototype', 'deadline'];
   return [...new Set(words)].join(', ');
 }
 
@@ -52,5 +62,7 @@ export function whisperNames(people: string[]): string {
 export function vocabHint(people: string[]): string {
   const known = people.length ? `People this person talks about: ${people.join(', ')}. ` : '';
   return `${known}Pakistani names and places, spelled the usual way: ${[...PAKISTANI_NAMES, ...PAKISTANI_PLACES].join(', ')}. ` +
-    'When a name or place sounds like one of these, use that spelling (e.g. "Pilal" is Bilal).';
+    'When a name or place sounds like one of these, use that spelling (e.g. "Pilal" is Bilal). ' +
+    `Work words people mix into Urdu: ${WORK_WORDS.join(', ')}. When a word sounds like one of these, write it in English ` +
+    '(e.g. "biztek" is pitch deck, "Zia" or "shiao" next to boards is XIAO).';
 }
