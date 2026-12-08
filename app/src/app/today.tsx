@@ -9,7 +9,7 @@ import { DotNumber } from '@/components/dot-number';
 import { FireGlow } from '@/components/fire-glow';
 import { Glass, GlassScreen } from '@/components/glass';
 import { tabBarSpace, W, webTopSpace } from '@/constants/weare';
-import { dayLabel } from '@/lib/dates';
+import { dayLabel, dueLabel } from '@/lib/dates';
 import { generateDigest, loadDigest } from '@/lib/digest';
 import { mergePeople } from '@/lib/names';
 import { confirmDestructive } from '@/lib/confirm';
@@ -20,7 +20,9 @@ import {
   deleteMoment,
   listDays,
   loadDay,
+  loadUpcoming,
   setDone,
+  type UpcomingTask,
   type DayEntry,
   type DaySegment,
   type Memory,
@@ -31,11 +33,14 @@ export default function Today() {
   const [segments, setSegments] = useState<DaySegment[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [upcoming, setUpcoming] = useState<UpcomingTask[]>([]);
   const isToday = dayKey(day) === dayKey(new Date());
 
   const refresh = useCallback(async () => {
     try {
-      setSegments(await loadDay(day));
+      const [segs, next] = await Promise.all([loadDay(day), loadUpcoming()]);
+      setSegments(segs);
+      setUpcoming(next);
       setError(null);
       syncReminders(); // tasks may have been added, moved or deleted
     } catch (e) {
@@ -109,10 +114,12 @@ export default function Today() {
     );
 
   // Tick/untick instantly, save in the background, roll back if the save fails.
-  const patchDone = (id: string, done: boolean) =>
+  const patchDone = (id: string, done: boolean) => {
     setSegments((all) =>
       all.map((seg) => ({ ...seg, memories: seg.memories.map((m) => (m.id === id ? { ...m, done } : m)) })),
     );
+    setUpcoming((all) => all.map((t) => (t.id === id ? { ...t, done } : t)));
+  };
   const toggle = (id: string, done: boolean) => {
     patchDone(id, done);
     setDone(id, done).then(syncReminders, () => patchDone(id, !done));
@@ -165,6 +172,8 @@ export default function Today() {
             stillProcessing={pending}
           />
 
+          {isToday && <Upcoming tasks={upcoming} onToggle={toggle} />}
+
           {!error && segments.length === 0 && (
             <Text style={s.empty}>
               {isToday ? 'Nothing yet today.' : 'Nothing on this day.'}
@@ -194,6 +203,32 @@ export default function Today() {
       </SideDrawer>
     </SafeAreaView>
     </GlassScreen>
+  );
+}
+
+/** Tasks due soon from any day, soonest first, so "by Friday" said on Tuesday isn't lost under Tuesday. */
+function Upcoming({ tasks, onToggle }: { tasks: UpcomingTask[]; onToggle: (id: string, done: boolean) => void }) {
+  if (!tasks.length) return null;
+  return (
+    <Glass strong radius={24} style={s.card}>
+      <Text style={s.upcomingTitle}>UPCOMING</Text>
+      {tasks.map((t) => {
+        const due = dueLabel(new Date(t.due_at));
+        return (
+          <Pressable
+            key={t.id}
+            onPress={() => onToggle(t.id, !t.done)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: t.done }}
+            hitSlop={6}
+            style={s.line}>
+            <View style={[s.checkbox, t.done && s.checkboxOn]}>{t.done && <Text style={s.check}>✓</Text>}</View>
+            <Text style={[s.lineText, t.done && s.lineDone]}>{t.title}</Text>
+            <Text style={[s.due, due.overdue && !t.done && s.overdue]}>{due.text}</Text>
+          </Pressable>
+        );
+      })}
+    </Glass>
   );
 }
 
@@ -435,6 +470,8 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   checkboxOn: { backgroundColor: W.accent, borderColor: W.accent },
+  upcomingTitle: { color: W.muted, fontFamily: W.mono, fontSize: 10, letterSpacing: 2 },
+  overdue: { color: W.danger },
   check: { color: W.onAccent, fontSize: 12, fontWeight: '700', lineHeight: 14 },
   lineDone: { color: W.muted, textDecorationLine: 'line-through' },
   due: { color: W.accent, fontFamily: W.mono, fontSize: 11 },

@@ -124,3 +124,25 @@ export async function forgetRecent(minutes: number) {
   if (error) throw error;
   return forgetSegments(data ?? []);
 }
+
+export type UpcomingTask = { id: string; kind: string; title: string; due_at: string; done: boolean };
+
+/**
+ * Open tasks with a due date, whatever day they were said on: overdue ones from the last week first,
+ * then the next 30 days. "By Friday" said on Tuesday shows here, not only under Tuesday's moment.
+ */
+export async function loadUpcoming(now = new Date()): Promise<UpcomingTask[]> {
+  const from = new Date(now.getTime() - 7 * 86_400_000);
+  const to = new Date(now.getTime() + 30 * 86_400_000);
+  const { data, error } = await supabase
+    .from('memories')
+    .select('id, kind, title, due_at, done')
+    .in('kind', ['task', 'event'])
+    .eq('done', false)
+    .gte('due_at', from.toISOString())
+    .lte('due_at', to.toISOString())
+    .order('due_at')
+    .limit(20);
+  if (error) throw error;
+  return (data ?? []) as UpcomingTask[];
+}
