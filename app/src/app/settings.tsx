@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FireGlow } from '@/components/fire-glow';
 import { Glass, GlassScreen } from '@/components/glass';
+import { VoiceCard } from '@/components/voice-card';
 import { tabBarSpace, W, webTopSpace } from '@/constants/weare';
 import { useAuth } from '@/lib/auth';
 import { CAPTURE_MODES, useCaptureMode } from '@/lib/capture-mode';
@@ -71,6 +72,9 @@ export default function Settings() {
               );
             })}
           </View>
+
+          <Text style={s.section}>YOUR VOICE</Text>
+          <VoiceCard />
 
           <Text style={s.section}>PRIVACY</Text>
           <Glass strong radius={24} style={s.card}>

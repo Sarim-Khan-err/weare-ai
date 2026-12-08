@@ -11,7 +11,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { calendarContext, fixWeekday } from '../_shared/calendar.ts';
 import { findForgetCommand } from '../_shared/commands.ts';
 import { topPeople } from '../_shared/vocab.ts';
-import { cors, embed, generate, json, listen, scriptOf, transcribe, type Heard } from '../_shared/ai.ts';
+import { cors, embed, generate, json, listen, scriptOf, transcribe, voiceSample, type Heard, type VoiceSample } from '../_shared/ai.ts';
 
 type Extracted = {
   summary: string;
@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
       const name = seg.audio_path!.split('/').pop()!;
       const vocab = await loadVocab(admin, seg.user_id);
       try {
-        heard = await listen(audio, name, vocab);
+        heard = await listen(audio, name, vocab, await loadVoice(admin, seg.user_id));
         transcript = scriptOf(heard.utterances);
       } catch (e) {
         // Gemini busy or over its free limit: plain text without speakers is better than nothing.
@@ -178,6 +178,8 @@ The transcript below lists lines in order with [thread N] tags.`
 ${calendarContext(startedAt, tzOffsetMin)}
 ${context}
 Speech may mix Urdu and English. Write everything in clear English.
+Lines labelled "Me" were spoken by the owner. Write their own promises as their tasks ("Call Bilal"), what others
+asked of them as tasks too, and never list "Me" as a person.
 Return:
 - summary: the MAIN conversation only, 1-2 short sentences (max 35 words), as the owner would journal it. Plain,
   specific, no filler. Name who said what when known ("The teacher explained recursion; the quiz is on Friday.").
@@ -314,6 +316,20 @@ async function forgetFor(
   await admin.from('digests').delete().eq('user_id', userId).in('day', [...days]);
   console.log('forgot by voice', ids.length, command);
   return ids.length;
+}
+
+/** The owner's voice sample from Settings, if they recorded one ({user}/voice.m4a or .webm). */
+// deno-lint-ignore no-explicit-any
+async function loadVoice(admin: any, userId: string): Promise<VoiceSample | null> {
+  for (const file of ['voice.m4a', 'voice.webm']) {
+    try {
+      const { data } = await admin.storage.from('audio').download(`${userId}/${file}`);
+      if (data && data.size > 0) return await voiceSample(data, file);
+    } catch {
+      // no sample: speakers are labelled as before
+    }
+  }
+  return null;
 }
 
 /** The people this owner has been heard talking about most, so their names are spelled right. */

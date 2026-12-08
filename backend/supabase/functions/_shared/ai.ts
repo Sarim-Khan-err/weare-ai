@@ -376,7 +376,19 @@ const AUDIO_TYPES: Record<string, string> = {
  * Gemini hears the audio itself (not just text), so it can tell voices apart, see who is talking to whom,
  * and separate side conversations from the main one. Throws on failure; callers fall back to Whisper.
  */
-export async function listen(audio: Blob, filename: string, vocab: string[] = []): Promise<Heard> {
+/** The owner's short voice sample, so their lines can be labelled "Me". */
+export type VoiceSample = { mimeType: string; data: string };
+
+export async function voiceSample(audio: Blob, filename: string): Promise<VoiceSample> {
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  return { mimeType: AUDIO_TYPES[ext] ?? (audio.type || 'audio/mp4'), data: encodeBase64(new Uint8Array(await audio.arrayBuffer())) };
+}
+
+export const OWNER_HINT = `The FIRST audio clip is only a sample of the phone owner's voice; do not transcribe it.
+The SECOND clip is the recording. Label every line spoken in the owner's voice "Me". Only use "Me" when the voice
+clearly matches the sample; other voices get the usual labels.`;
+
+export async function listen(audio: Blob, filename: string, vocab: string[] = [], owner: VoiceSample | null = null): Promise<Heard> {
   const ext = filename.split('.').pop()?.toLowerCase() ?? '';
   const mimeType = AUDIO_TYPES[ext] ?? (audio.type || 'audio/mp4');
   const data = encodeBase64(new Uint8Array(await audio.arrayBuffer()));
@@ -386,8 +398,12 @@ export async function listen(audio: Blob, filename: string, vocab: string[] = []
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...geminiAuth() },
       body: JSON.stringify({
-        contents: [{ parts: [{ inlineData: { mimeType, data } }, { text: `${LISTEN_PROMPT}
-${vocabHint(vocab)}` }] }],
+        contents: [{ parts: [
+          ...(owner ? [{ inlineData: owner }] : []),
+          { inlineData: { mimeType, data } },
+          { text: `${owner ? `${OWNER_HINT}\n\n` : ''}${LISTEN_PROMPT}
+${vocabHint(vocab)}` },
+        ] }],
         generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: LISTEN_SCHEMA },
       }),
     },
