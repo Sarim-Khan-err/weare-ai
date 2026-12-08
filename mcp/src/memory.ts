@@ -174,3 +174,33 @@ export async function rescheduleTask(id: string, dueAt: string): Promise<string>
   if (error) throw new Error(error.message);
   return `"${t.title}" is now due ${when(new Date(ms).toISOString())}.`;
 }
+
+/**
+ * Add a task for the user. It is saved inside a small "moment" so the phone's Today screen shows it
+ * like any other (the app lists tasks under the moment they came from), and its reminder is scheduled.
+ */
+export async function addTask(title: string, details?: string, dueAt?: string): Promise<string> {
+  let due: string | null = null;
+  if (dueAt) {
+    const ms = Date.parse(dueAt);
+    if (isNaN(ms)) throw new Error('Use a date and time like 2026-12-11T17:00:00+05:00');
+    due = new Date(ms).toISOString();
+  }
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) throw new Error('Not signed in');
+  const now = new Date().toISOString();
+  const { data: seg, error: segErr } = await supabase
+    .from('segments')
+    .insert({ user_id: u.user.id, started_at: now, ended_at: now, capture_mode: 'agent', status: 'extracted', summary: `Your agent added a task: ${title}` })
+    .select('id')
+    .single();
+  if (segErr) throw new Error(segErr.message);
+  const { error } = await supabase
+    .from('memories')
+    .insert({ user_id: u.user.id, segment_id: seg.id, kind: 'task', title, details: details || null, due_at: due });
+  if (error) {
+    await supabase.from('segments').delete().eq('id', seg.id);
+    throw new Error(error.message);
+  }
+  return `Added "${title}"${due ? `, due ${when(due)}` : ''}. It shows on the user's Today screen.`;
+}

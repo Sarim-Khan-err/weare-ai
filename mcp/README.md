@@ -1,6 +1,6 @@
 # Weare MCP server
 
-Gives coding agents (Claude Code, Codex, any MCP client) access to your Weare memories, plus two small task actions, so you can say things like *"check what Shahzad asked for and add it to the backlog"*.
+Gives coding agents (Claude Code, Codex, any MCP client) access to your Weare memories, plus three small task actions, so you can say things like *"check what Shahzad asked for and add it to the backlog"*.
 
 It runs on your computer over stdio and reads your memories **as you**: you sign in once with the same Google account as the app, and row-level security limits it to your own data. No admin keys are stored.
 
@@ -14,10 +14,11 @@ It runs on your computer over stdio and reads your memories **as you**: you sign
 | `search_moments(query, limit?)` | Moments mentioning those words, with transcripts |
 | `people()` | Everyone you've talked to or about, what they said, when last mentioned |
 
+| `add_task(title, details?, due_at?)` | **Action.** Add a task; it shows on your phone's Today screen with a reminder |
 | `complete_task(id)` | **Action.** Mark a task done (id from `open_tasks`); it shows ticked on your phone |
 | `reschedule_task(id, due_at)` | **Action.** Move a task's due date and time; the phone reminder moves with it |
 
-The two actions change your data, so they are not marked read-only: your agent asks you before each one runs. They only touch your own tasks.
+The actions change your data, so they are not marked read-only: your agent asks you before each one runs. They only touch your own tasks.
 
 ## Setup (Node 23.6+; runs TypeScript directly, no build step)
 

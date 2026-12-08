@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Weare AI MCP server: gives coding agents (Claude Code, Codex, ...) read-only access
-// to your Weare memories over stdio, plus two small task actions (done, reschedule) that
+// to your Weare memories over stdio, plus three small task actions (add, done, reschedule) that
 // agents ask the user to approve before running.
 //
 //   node src/index.ts login    sign in once (opens your browser)
@@ -15,7 +15,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 
 import { login } from './login.ts';
-import { askMemory, completeTask, getDay, openTasks, people, rescheduleTask, searchMoments } from './memory.ts';
+import { addTask, askMemory, completeTask, getDay, openTasks, people, rescheduleTask, searchMoments } from './memory.ts';
 import { supabase } from './supabase.ts';
 
 const NOT_SIGNED_IN = 'Not signed in to Weare. Open a terminal in the Weare AI `mcp` folder, run `npm run login`, then try again.';
@@ -98,6 +98,21 @@ async function serve() {
   // Actions change the user's data, so they are not read-only: agents ask the user before each call.
   const action = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   const taskId = z.string().uuid().describe('Task id from open_tasks');
+
+  server.registerTool(
+    'add_task',
+    {
+      title: 'Add a task',
+      description: 'Add a task to the user’s Ezo (shows on their phone’s Today screen, with a reminder if it has a due time). Only do this when the user asked.',
+      inputSchema: {
+        title: z.string().min(1).max(120).describe('The task, short, e.g. "Send Ahmed the pitch deck"'),
+        details: z.string().max(300).optional().describe('Optional extra detail'),
+        due_at: z.string().optional().describe('Optional due time, ISO 8601 with offset, e.g. 2026-12-11T17:00:00+05:00'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    ({ title, details, due_at }) => tool(() => addTask(title, details, due_at))(),
+  );
 
   server.registerTool(
     'complete_task',
