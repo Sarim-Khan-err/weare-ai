@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -41,9 +41,17 @@ export default function Capture() {
   const always = useAlwaysOn();
   const isAlways = mode === 'always_on';
   const unavailable = isAlways && Platform.OS === 'web'; // background listening needs the phone app
-  const live = isAlways ? always.on : rec.isRecording;
+  const paused = isAlways && always.on && always.pausedUntil !== null;
+  const live = isAlways ? always.on && !paused : rec.isRecording;
+  // Always-on: pause for a while (comes back by itself) or turn off. Paused: resume now.
+  const askPause = () =>
+    Alert.alert('Pause listening?', 'Nothing is kept while paused. People nearby can also say “don’t record me”.', [
+      { text: '15 minutes', onPress: () => always.pauseFor(15) },
+      { text: '1 hour', onPress: () => always.pauseFor(60) },
+      { text: 'Until I turn it on', onPress: () => always.setOn(false) },
+    ], { cancelable: true });
   const toggle = isAlways
-    ? () => always.setOn(!always.on)
+    ? () => (paused ? always.resume() : always.on ? (Platform.OS === 'web' ? always.setOn(false) : askPause()) : always.setOn(true))
     : () => (live ? rec.stop() : rec.start());
   // Session: tap to start/stop. Hold to talk: press and hold.
   const press =
@@ -54,7 +62,7 @@ export default function Capture() {
   const buttonLabel = unavailable
     ? 'Always on works in the phone app'
     : isAlways
-      ? live ? 'Pause listening' : 'Turn on listening'
+      ? paused ? 'Resume listening' : live ? 'Pause listening' : 'Turn on listening'
       : mode === 'push_to_talk'
       ? live ? 'Listening… release to save' : 'Hold to talk'
       : live ? 'Stop & save' : 'Start listening';
@@ -63,7 +71,7 @@ export default function Capture() {
     <GlassScreen light="center">
     <SafeAreaView style={[s.root, { paddingTop: webTopSpace }]} edges={['top']}>
       <View style={s.header}>
-        <Text style={s.brand}>weare</Text>
+        <Text style={s.brand}>ezo</Text>
         <Pressable onPress={() => router.navigate('/settings')} accessibilityLabel={`Listening mode: ${info.title}. Change`}>
           <Glass radius={999} style={s.modePill}>
             <View style={[s.modeDot, live && s.modeDotLive]} />
@@ -78,7 +86,12 @@ export default function Capture() {
         </Pressable>
 
         <View style={s.readout}>
-          {isAlways && always.running && (
+          {paused && always.pausedUntil !== null && (
+            <Text style={s.status}>
+              {`Paused · back at ${new Date(always.pausedUntil).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`}
+            </Text>
+          )}
+          {isAlways && always.running && !paused && (
             <Text style={s.status}>
               {always.hearing ? 'Hearing you' : 'Listening'}
               {always.saved > 0 ? `  ·  ${always.saved} saved` : ''}

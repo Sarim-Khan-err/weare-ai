@@ -122,7 +122,7 @@ export default function Settings() {
 /** Standard confirm-before-sign-out. Alert is a no-op on web, so use the browser's confirm there. */
 function confirmSignOut(signOut: () => void) {
   if (Platform.OS === 'web') {
-    if (window.confirm('Sign out of Weare?')) signOut();
+    if (window.confirm('Sign out of Ezo?')) signOut();
     return;
   }
   Alert.alert('Sign out?', 'Your memories stay safe in your account.', [

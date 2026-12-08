@@ -32,6 +32,7 @@ const MIN_SPEECH_MS = 1_200; // short enough to keep "Remind me to call Ammi"
 const OPTIONS: RecordingOptions = { ...SPEECH_RECORDING, isMeteringEnabled: true };
 
 const ON_KEY = 'weare.alwaysOn';
+const PAUSE_KEY = 'ezo.pausedUntil';
 
 type Ctx = {
   /** The user has switched always-on listening on. */
@@ -44,6 +45,11 @@ type Ctx = {
   saved: number;
   error: string | null;
   setOn: (on: boolean) => void;
+  /** Muted until this time (ms): the mic stays ready but nothing is kept. Null when not paused. */
+  pausedUntil: number | null;
+  /** Pause for a while; listening comes back by itself. */
+  pauseFor: (minutes: number) => void;
+  resume: () => void;
 };
 
 const AlwaysOnContext = createContext<Ctx | null>(null);
@@ -56,6 +62,7 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
   const [hearing, setHearing] = useState(false);
   const [saved, setSaved] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [pausedUntil, setPausedUntil] = useState<number | null>(null);
 
   // Mutable engine state lives in a ref so the timer loop never reads stale values.
   const eng = useRef({
@@ -65,7 +72,31 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
     speechMs: 0,
     lastSpeech: 0,
     vad: newVad(),
+    pausedUntil: 0, // mirrored here so the native tick sees it
   });
+
+  // A pause survives an app restart, until its time is up.
+  useEffect(() => {
+    AsyncStorage.getItem(PAUSE_KEY).then((v) => {
+      const until = Number(v);
+      if (until > Date.now()) {
+        eng.current.pausedUntil = until;
+        setPausedUntil(until);
+      }
+    }).catch(() => {});
+  }, []);
+
+  const pauseFor = (minutes: number) => {
+    const until = Date.now() + minutes * 60_000;
+    eng.current.pausedUntil = until;
+    setPausedUntil(until);
+    AsyncStorage.setItem(PAUSE_KEY, String(until)).catch(() => {});
+  };
+  const resume = () => {
+    eng.current.pausedUntil = 0;
+    setPausedUntil(null);
+    AsyncStorage.removeItem(PAUSE_KEY).catch(() => {});
+  };
 
   // Restore "on" from last time, so a restart of the app keeps listening. Also re-check whenever the
   // app comes to the foreground: Android only allows starting the mic while the app is visible.
@@ -166,7 +197,7 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (__DEV__) console.log('[always-on] start failed', err);
         const denied = err instanceof Error && err.message.includes('permission');
-        setError(denied ? 'Weare needs the microphone to listen.' : 'Couldn’t start listening. Try again.');
+        setError(denied ? 'Ezo needs the microphone to listen.' : 'Couldn’t start listening. Try again.');
         // A permission "no" is the user's choice: remember it. Anything else (e.g. Android refusing
         // to start the mic while the app isn't visible) is retried next time the app opens.
         if (denied) setOn(false);
@@ -179,6 +210,20 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
       if (!e.running || e.busy) return;
       const now = Date.now();
       const level = recorder.getStatus().metering ?? -160;
+      if (e.pausedUntil) {
+        if (now < e.pausedUntil) {
+          // Paused: nothing heard now is kept. Cut what came before the pause (kept as usual), then
+          // keep discarding so files stay small.
+          if (e.speechMs > 0 && e.lastSpeech < e.pausedUntil) rotate(true);
+          else if (now - e.chunkStart >= IDLE_RESET_MS) rotate(true);
+          e.speechMs = 0;
+          setHearing(false);
+          return;
+        }
+        e.pausedUntil = 0; // time's up: listening again
+        setPausedUntil(null);
+        AsyncStorage.removeItem(PAUSE_KEY).catch(() => {});
+      }
       const speaking = vadStep(e.vad, level);
       if (speaking) {
         e.speechMs += TICK_MS;
@@ -211,7 +256,7 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
   }, [active]);
 
   return (
-    <AlwaysOnContext.Provider value={{ on, running, hearing, saved, error, setOn }}>{children}</AlwaysOnContext.Provider>
+    <AlwaysOnContext.Provider value={{ on, running, hearing, saved, error, setOn, pausedUntil, pauseFor, resume }}>{children}</AlwaysOnContext.Provider>
   );
 }
 

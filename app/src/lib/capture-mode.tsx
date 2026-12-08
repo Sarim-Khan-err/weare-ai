@@ -22,7 +22,7 @@ export const CAPTURE_MODES: { id: CaptureMode; title: string; hint: string; batt
   {
     id: 'push_to_talk',
     title: 'Hold to talk',
-    hint: 'Hold the button, or long-press power with Weare as your assistant.',
+    hint: 'Hold the button, or long-press power with Ezo as your assistant.',
     battery: 'Low battery',
   },
 ];
