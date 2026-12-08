@@ -1,0 +1,21 @@
+# Send the backend live: apply new database migrations, then deploy every Edge Function.
+# Run from anywhere:   powershell -File "D:\Weare Ai\backend\deploy.ps1"
+# Safe to re-run: migrations use "create or replace" / "if not exists".
+
+$ErrorActionPreference = 'Stop'
+$ref = 'shplbytbkrfrxamzydqa'
+Set-Location $PSScriptRoot
+
+# Migrations not yet applied by hand. Add new ones here.
+$migrations = @('supabase/migrations/0006_search_by_time_and_words.sql')
+foreach ($m in $migrations) {
+  Write-Host "Applying $m"
+  npx supabase db query --remote=$ref (Get-Content $m -Raw)
+  if ($LASTEXITCODE -ne 0) { throw "Migration failed: $m" }
+}
+
+$functions = @('process-segment', 'ask', 'digest', 'transcribe', 'backfill-embeddings', 'delete-account')
+Write-Host "Deploying: $($functions -join ', ')"
+npx supabase functions deploy @functions --remote=$ref --use-api --yes
+if ($LASTEXITCODE -ne 0) { throw 'Function deploy failed' }
+Write-Host 'Backend is live.'
