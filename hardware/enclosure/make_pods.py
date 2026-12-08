@@ -1,115 +1,150 @@
-"""Ezo band pod enclosures: three designs, each a top shell + bottom lid with strap loops.
+"""Ezo band pod enclosures, slim black version.
 
-Run:  python make_pods.py   -> writes out/<design>_{shell,lid}.stl, out/<design>.glb, out/<design>.png
-Units are millimetres. Sized for: Seeed XIAO ESP32-S3 (21 x 17.5 mm), 2x INMP441 mics,
-a 402030 LiPo (30 x 20 x 4 mm), coin vibration motor, one tactile button.
+Run:  python make_pods.py   -> writes out/<design>_{shell,lid}.stl, out/<design>.glb, out/<design>.png, out/sheet.png
+Units are millimetres.
+
+Two layers inside the pod:
+  bottom layer: 302030 LiPo (30 x 20 x 3 mm)  +  6 mm coin vibration motor beside it
+  top layer:    Seeed XIAO ESP32-S3 (21 x 17.8 mm, turned so its USB-C faces the +Y side)
+                + one INMP441 mic board (about 14 mm, header pins removed) + side-press button
+The XIAO charges the LiPo itself, so there is no separate TP4056 charger board.
+
+The strap lugs sit at the two ends, level with the pod (like a watch), not underneath it:
+a 20 mm strap goes down through the slot, round the bar and back.
 """
-import math, os
+import os
 import numpy as np
 import trimesh
 from manifold3d import Manifold, set_circular_segments
 
-set_circular_segments(64)
-OUT = os.path.join(os.path.dirname(__file__), "out")
+set_circular_segments(72)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 os.makedirs(OUT, exist_ok=True)
 
-WALL = 1.6      # shell wall
-LID = 2.0       # lid plate thickness
-LIP = 2.2       # lid lip height that slides inside the shell
-CLEAR = 0.2     # fit clearance per side
-STRAP_W = 24.5  # strap channel width (Whoop-style straps are ~23-24 mm)
-STRAP_T = 3.4   # strap channel height
-LOOP_W = 6.0    # length of each strap loop along the band
+# --- inside ---------------------------------------------------------------------------
+CAV_L = 36.5    # battery 30 + motor 6 + gap   (top layer: board 17.8 + mic 14 + button)
+CAV_W = 22.0    # XIAO is 21 long across the pod, USB-C pokes out about 1 mm
+CAV_H = 7.6     # battery 3.0 + foam tape 0.3 + XIAO with USB-C about 4.3
+
+WALL = 1.4      # side walls
+TOP = 1.2       # top skin
+LID = 1.2       # bottom plate (skin side)
+LIP = 1.6       # lid lip that slides up into the shell
+CLEAR = 0.15    # fit clearance per side
+
+L = CAV_L + 2 * WALL          # 39.3
+W = CAV_W + 2 * WALL          # 24.8
+H = LID + CAV_H + TOP         # 10.0
+
+# --- strap lugs ----------------------------------------------------------------------
+STRAP_W = 20.0  # standard 20 mm strap
+SLOT = 2.6      # gap the strap passes through (strap up to about 2.2 mm thick)
+BAR = 2.0       # bar the strap wraps round
+BAR_H = 2.6     # bar height, at wrist level
+LUG_H = 5.2     # height of the side arms where they leave the body
+ARM = (W - STRAP_W) / 2 - 0.2   # arm width each side: 2.2
+
+# component positions (centre x, centre y)
+BOARD_X = -CAV_L / 2 + 8.9      # XIAO across the left part of the cavity
+MIC_X = BOARD_X + 8.9 + 0.5 + 7.0
+BUTTON_X = CAV_L / 2 - 2.2
 
 
-def rounded_body(L, W, H, r, dome=1.5, rb=1.2):
-    """Pod outer volume: rounded-rect footprint (corner radius r), soft bottom edge rb,
-    and a gentle domed top that rises `dome` mm in the middle."""
-    r = min(r, W / 2, L / 2)
-    pts = []
+def soft_box(L, W, H, r, rb, rt):
+    """Rounded-rectangle pod: plan corner radius r, rounded bottom edge rb, rounded top edge rt,
+    flat top and bottom. Built as a hull of corner discs that follow the edge profile."""
+    discs = []
     for sx in (-1, 1):
         for sy in (-1, 1):
             cx, cy = sx * (L / 2 - r), sy * (W / 2 - r)
-            # bottom: a short cylinder for a crisp-but-soft base
-            pts.append(Manifold.cylinder(0.01, r - rb).translate([cx, cy, 0]))
-            pts.append(Manifold.cylinder(0.01, r).translate([cx, cy, rb]))
-            pts.append(Manifold.cylinder(0.01, r).translate([cx, cy, H - dome - 2.0]))
-            pts.append(Manifold.cylinder(0.01, r - 1.6).translate([cx, cy, H - dome - 0.3]))
-    top = Manifold.sphere(1.0).scale([L / 2 - r * 0.55, W / 2 - r * 0.55, 0.5]).translate([0, 0, H - 0.5])
-    return Manifold.batch_hull(pts + [top])
+            for t in np.linspace(0, np.pi / 2, 7):      # bottom edge quarter-round
+                discs.append(Manifold.cylinder(0.01, r - rb + rb * np.sin(t)).translate([cx, cy, rb - rb * np.cos(t)]))
+            for t in np.linspace(0, np.pi / 2, 9):      # top edge quarter-round
+                discs.append(Manifold.cylinder(0.01, r - rt + rt * np.cos(t)).translate([cx, cy, H - rt + rt * np.sin(t) - 0.01]))
+    return Manifold.batch_hull(discs)
 
 
-def footprint(L, W, r, h, z=0.0):
-    r = min(r, W / 2, L / 2)
-    pts = [Manifold.cylinder(h, r).translate([sx * (L / 2 - r), sy * (W / 2 - r), z])
-           for sx in (-1, 1) for sy in (-1, 1)]
+def rrect(L, W, r, h, z=0.0):
+    r = min(r, W / 2 - 0.01, L / 2 - 0.01)
+    return Manifold.batch_hull([Manifold.cylinder(h, r).translate([sx * (L / 2 - r), sy * (W / 2 - r), z])
+                                for sx in (-1, 1) for sy in (-1, 1)])
+
+
+def rbar(x0, x1, y, w, h, z=0.0):
+    """A bar from x0 to x1 at y, w wide, h tall, with rounded ends and a rounded top."""
+    rr = w / 2
+    pts = []
+    for x in (x0, x1):
+        pts.append(Manifold.cylinder(h - rr, rr).translate([x, y, z]))
+        pts.append(Manifold.sphere(rr).translate([x, y, z + h - rr]))
     return Manifold.batch_hull(pts)
 
 
-def make(name, L, W, H, r, top_feature):
-    outer = rounded_body(L, W, H, r)
-    inner = rounded_body(L - 2 * WALL, W - 2 * WALL, H - WALL, max(r - WALL, 1), dome=1.2).translate([0, 0, -0.01])
-    shell = outer - inner
+def lugs():
+    m = Manifold()
+    for sx in (-1, 1):
+        x_in = sx * (L / 2 - 3.0)                 # arms start inside the body so they blend in
+        x_bar = sx * (L / 2 + SLOT + BAR / 2)
+        y_arm = W / 2 - ARM / 2 - 0.1
+        for sy in (-1, 1):
+            # arm: tall where it leaves the body, sloping down to bar height at the tip
+            pts = [Manifold.cylinder(LUG_H - ARM / 2, ARM / 2).translate([x_in, sy * y_arm, 0]),
+                   Manifold.sphere(ARM / 2).translate([x_in, sy * y_arm, LUG_H - ARM / 2]),
+                   Manifold.cylinder(BAR_H - ARM / 2, ARM / 2).translate([x_bar, sy * y_arm, 0]),
+                   Manifold.sphere(ARM / 2).translate([x_bar, sy * y_arm, BAR_H - ARM / 2])]
+            m = m + Manifold.batch_hull(pts)
+        # the bar across the strap slot, rounded so it does not cut the strap
+        rod = Manifold.cylinder(2 * y_arm, BAR / 2).rotate([90, 0, 0]).translate([x_bar, y_arm, 0])
+        bar = Manifold.batch_hull([rod.translate([0, 0, BAR / 2]), rod.translate([0, 0, BAR_H - BAR / 2])])
+        m = m + bar
+    return m
 
-    # cut the bottom LID mm off the shell: the lid replaces it
-    shell = shell - Manifold.cube([L + 10, W + 10, LID], center=False).translate([-L / 2 - 5, -W / 2 - 5, -0.01])
 
-    # USB-C port on the -X end, centred at board height
-    usb = Manifold.batch_hull([Manifold.cylinder(WALL * 4, 1.8).rotate([0, 90, 0]).translate([-L / 2 - WALL, s * 3.0, LID + 3.2]) for s in (-1, 1)])
+def make(name, r, rb, rt, top_detail):
+    body = soft_box(L, W, H, r, rb, rt)
+    bottom = Manifold.cube([L + 20, W + 20, LID], center=False).translate([-L / 2 - 10, -W / 2 - 10, -0.01])
+
+    cavity = rrect(CAV_L, CAV_W, max(r - WALL, 0.8), CAV_H + 0.01, LID - 0.01)
+    shell = (body - bottom) - cavity + lugs()
+    shell = shell - cavity  # keep the inside clear where the arms overlap the body
+
+    # USB-C on the +Y side, at board height (board sits on the battery)
+    z_usb = LID + 3.3 + 1.0 + 1.6
+    usb = Manifold.batch_hull([Manifold.cylinder(WALL * 4, 1.7).rotate([90, 0, 0]).translate([BOARD_X + s * 3.0, W / 2 + WALL, z_usb]) for s in (-1, 1)])
     shell = shell - usb
 
-    # button on the +Y side
-    shell = shell - Manifold.cylinder(WALL * 4, 1.9).rotate([90, 0, 0]).translate([L * 0.18, W / 2 + WALL, LID + 4.5])
+    # side-press button on the -Y side
+    shell = shell - Manifold.cylinder(WALL * 4, 1.3).rotate([-90, 0, 0]).translate([BUTTON_X, -W / 2 - WALL, LID + 5.5])
 
-    # two microphone ports through the top, 2/3 of the way along
-    for x in (-L * 0.28, L * 0.28):
-        shell = shell - Manifold.cylinder(H, 0.6).translate([x, -W * 0.22, 0])
+    # one microphone hole over the mic, one light pinhole over the XIAO's LED
+    shell = shell - Manifold.cylinder(H + 2, 0.5).translate([MIC_X, 0, 0])
+    shell = top_detail(shell)
 
-    shell = top_feature(shell, L, W, H)
-
-    # LID: plate + inner lip + two strap loops underneath
-    plate = footprint(L, W, max(r - 0.6, 1), LID)
-    lip_o = footprint(L - 2 * (WALL + CLEAR), W - 2 * (WALL + CLEAR), max(r - WALL - CLEAR, 1), LIP, LID)
-    lip_i = footprint(L - 2 * (WALL + CLEAR + 1.2), W - 2 * (WALL + CLEAR + 1.2), max(r - WALL - 1.4, 1), LIP + 0.1, LID)
-    lid = plate + (lip_o - lip_i)
-    # skin-side sensor window (optional heart-rate later)
-    lid = lid - Manifold.cylinder(LID + 0.2, 4.0).translate([0, 0, -0.1])
-    for sx in (-1, 1):
-        x0 = sx * (L / 2 - r * 0.6 - LOOP_W / 2)
-        loop = footprint(LOOP_W + 2, W, 2.0, STRAP_T + 1.4, -(STRAP_T + 1.4)).translate([x0, 0, 0]) \
-            if False else Manifold.cube([LOOP_W, W - 1.0, STRAP_T + 1.4], center=True).translate([x0, 0, -(STRAP_T + 1.4) / 2])
-        tunnel = Manifold.cube([LOOP_W + 2, STRAP_W, STRAP_T], center=True).translate([x0, 0, -STRAP_T / 2 - 0.0])
-        lid = lid + (loop - tunnel)
-
-    return name, shell, lid
+    # lid: the bottom slice of the body plus a thin lip that slides inside the shell
+    plate = body ^ bottom
+    lo = rrect(CAV_L - 2 * CLEAR, CAV_W - 2 * CLEAR, max(r - WALL - CLEAR, 0.8), LIP, LID - 0.01)
+    li = rrect(CAV_L - 2 * CLEAR - 2.0, CAV_W - 2 * CLEAR - 2.0, max(r - WALL - 1.2, 0.6), LIP + 0.2, LID - 0.1)
+    lid = plate + (lo - li)
+    return shell, lid
 
 
-# --- top features: the brand's dot row, a light slit, and a glass window ---------------
-def dots(shell, L, W, H):
-    for i in range(8):
-        x = -10.5 + i * 3.0
-        shell = shell - Manifold.cylinder(H + 2, 0.7).translate([x, W * 0.12, 0])
-    return shell
+def pinhole(shell):
+    return shell - Manifold.cylinder(H + 2, 0.5).translate([BOARD_X, -5.0, 0])
 
 
-def slit(shell, L, W, H):
-    s = Manifold.batch_hull([Manifold.cylinder(H + 2, 0.9).translate([x, 0, 0]) for x in (-L * 0.25, L * 0.25)])
+def slit(shell):
+    s = Manifold.batch_hull([Manifold.cylinder(H + 2, 0.45).translate([x, -5.0, 0]) for x in (BOARD_X - 4, BOARD_X + 4)])
     return shell - s
 
 
-def window(shell, L, W, H):
-    # 16 mm round window, recessed 0.6 mm to seat a translucent diffuser disc
-    shell = shell - Manifold.cylinder(H + 2, 7.0).translate([0, 0, 0])
-    return shell - Manifold.cylinder(2, 8.5).translate([0, 0, H - 0.6])
-
-
 DESIGNS = [
-    ("pebble", 42, 30, 12.0, 8.0, dots),     # Whoop-like proportions, dot-matrix LEDs
-    ("capsule", 46, 26, 11.5, 13.0, slit),   # stadium, one light slit
-    ("tile", 36, 36, 12.0, 11.0, window),    # squircle tile, orb window (aurō-style)
+    # name,     plan corner r, bottom edge, top edge, top detail
+    ("pebble",  6.0, 1.6, 3.0, pinhole),   # soft rectangle, flat top, single light dot
+    ("capsule", 9.0, 2.0, 4.2, slit),      # rounder corners and edges, thin light slit
 ]
 
 
+# --- output ---------------------------------------------------------------------------
 def to_trimesh(m, color):
     mesh = m.to_mesh()
     t = trimesh.Trimesh(vertices=np.asarray(mesh.vert_properties)[:, :3], faces=np.asarray(mesh.tri_verts), process=True)
@@ -117,38 +152,64 @@ def to_trimesh(m, color):
     return t
 
 
-def render(parts, path, title):
+def strap_preview():
+    """Ghost strap for the pictures only: shows it leaves the pod level, not from underneath."""
+    parts = []
+    for sx in (-1, 1):
+        x_bar = sx * (L / 2 + SLOT + BAR / 2)
+        parts.append(Manifold.cube([22, STRAP_W - 0.6, 1.6], center=True).translate([x_bar + sx * 11, 0, 1.0]))
+    return parts[0] + parts[1]
+
+
+def render(parts, path, title, views):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-    fig = plt.figure(figsize=(12, 6), dpi=110, facecolor="#F4F2EF")
-    light = np.array([-0.4, -0.5, 0.8]); light /= np.linalg.norm(light)
-    for k, (view, elev, azim) in enumerate([("assembled", 28, -55), ("underside", -32, -55)]):
-        ax = fig.add_subplot(1, 2, k + 1, projection="3d"); ax.set_facecolor("#F4F2EF")
+    fig = plt.figure(figsize=(6 * len(views), 4.2), dpi=110, facecolor="#F4F2EF")
+    light = np.array([-0.35, -0.55, 0.75]); light /= np.linalg.norm(light)
+    for k, (label, elev, azim) in enumerate(views):
+        ax = fig.add_subplot(1, len(views), k + 1, projection="3d"); ax.set_facecolor("#F4F2EF")
         allv = []
-        for t, base in parts:
+        for t, base, alpha in parts:
             tri = t.vertices[t.faces]
             n = t.face_normals
-            shade = 0.45 + 0.55 * np.clip(n @ light, 0, 1)
-            cols = np.clip(np.outer(shade, np.array(base) / 255.0), 0, 1)
-            pc = Poly3DCollection(tri, facecolors=cols, edgecolor="none", linewidths=0)
+            diff = np.clip(n @ light, 0, 1)
+            view = np.array([np.cos(np.radians(elev)) * np.cos(np.radians(azim)),
+                             np.cos(np.radians(elev)) * np.sin(np.radians(azim)), np.sin(np.radians(elev))])
+            half = light + view; half /= np.linalg.norm(half)
+            spec = np.clip(n @ half, 0, 1) ** 40
+            col = np.outer(0.35 + 0.65 * diff, np.array(base) / 255.0) + spec[:, None] * 0.35
+            pc = Poly3DCollection(tri, facecolors=np.clip(col, 0, 1), edgecolor="none", linewidths=0, alpha=alpha)
             ax.add_collection3d(pc); allv.append(t.vertices)
-        v = np.vstack(allv); c = (v.max(0) + v.min(0)) / 2; s = (v.max(0) - v.min(0)).max() / 2
+        v = np.vstack(allv); c = (v.max(0) + v.min(0)) / 2; s = (v.max(0) - v.min(0)).max() / 2 * 0.52
         ax.set_xlim(c[0] - s, c[0] + s); ax.set_ylim(c[1] - s, c[1] + s); ax.set_zlim(c[2] - s, c[2] + s)
         ax.view_init(elev=elev, azim=azim); ax.set_axis_off(); ax.set_box_aspect([1, 1, 1])
-        ax.set_title(view, color="#8C7A6E", fontsize=11)
-    fig.suptitle(title, color="#1C1510", fontsize=15)
+        ax.set_title(label, color="#6E655E", fontsize=11)
+    fig.suptitle(title, color="#111111", fontsize=15, y=1.06)
     fig.savefig(path, facecolor=fig.get_facecolor(), bbox_inches="tight"); plt.close(fig)
 
 
 if __name__ == "__main__":
-    SHELL_C, LID_C = (236, 228, 218), (226, 120, 60)
-    for name, L, W, H, r, feat in DESIGNS:
-        _, shell, lid = make(name, L, W, H, r, feat)
+    SHELL_C, LID_C, STRAP_C = (22, 22, 24), (34, 34, 36), (95, 95, 100)
+    strap = to_trimesh(strap_preview(), STRAP_C + (255,))
+    views = [("top", 30, -60), ("side: lugs level with the pod", 2, -90), ("underside", -35, -60)]
+    pngs = []
+    for name, r, rb, rt, detail in DESIGNS:
+        shell, lid = make(name, r, rb, rt, detail)
         ts, tl = to_trimesh(shell, SHELL_C + (255,)), to_trimesh(lid, LID_C + (255,))
         ts.export(os.path.join(OUT, f"{name}_shell.stl")); tl.export(os.path.join(OUT, f"{name}_lid.stl"))
         trimesh.Scene([ts, tl]).export(os.path.join(OUT, f"{name}.glb"))
-        render([(ts, SHELL_C), (tl, LID_C)], os.path.join(OUT, f"{name}.png"), f"Ezo pod · {name} · {L}×{W}×{H:g} mm")
+        total = L + 2 * (SLOT + BAR)
+        p = os.path.join(OUT, f"{name}.png"); pngs.append(p)
+        render([(ts, SHELL_C, 1.0), (tl, LID_C, 1.0), (strap, STRAP_C, 0.55)], p,
+               f"Ezo pod · {name} · {L:.1f} × {W:.1f} × {H:.1f} mm  ({total:.1f} mm with lugs)", views)
         print(name, "shell watertight:", ts.is_watertight, "lid watertight:", tl.is_watertight,
-              "volume cm3:", round((ts.volume + tl.volume) / 1000, 2))
+              "size:", np.round(ts.bounds[1] - ts.bounds[0], 2))
+    from PIL import Image
+    ims = [Image.open(p) for p in pngs]
+    sheet = Image.new("RGB", (max(i.width for i in ims), sum(i.height for i in ims)), (244, 242, 239))
+    y = 0
+    for i in ims:
+        sheet.paste(i, (0, y)); y += i.height
+    sheet.save(os.path.join(OUT, "sheet.png"))
