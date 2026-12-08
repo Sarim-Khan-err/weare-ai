@@ -8,6 +8,8 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { calendarContext, fixWeekday } from '../_shared/calendar.ts';
+import { findForgetCommand } from '../_shared/commands.ts';
 import { cors, embed, generate, json, listen, scriptOf, transcribe, type Heard } from '../_shared/ai.ts';
 
 type Extracted = {
@@ -21,6 +23,7 @@ Deno.serve(async (req) => {
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   let segmentId: string | undefined;
+  let tzOffsetMin = 300; // phone's minutes east of UTC; older apps don't send it (most users are in Pakistan)
 
   try {
     // 1. Who is calling? Only the owner may process their segment.
@@ -29,10 +32,12 @@ Deno.serve(async (req) => {
     if (userErr || !userData.user) return json({ error: 'Unauthorized' }, 401);
     const userId = userData.user.id;
 
-    ({ segment_id: segmentId } = await req.json());
+    const body = await req.json();
+    segmentId = body.segment_id;
+    if (Number.isInteger(body.tz_offset_min) && Math.abs(body.tz_offset_min) <= 14 * 60) tzOffsetMin = body.tz_offset_min;
     const { data: seg, error: segErr } = await admin
       .from('segments')
-      .select('id, user_id, audio_path, started_at, status, transcript, speaker_labels, scene, threads')
+      .select('id, user_id, audio_path, started_at, ended_at, status, transcript, speaker_labels, scene, threads')
       .eq('id', segmentId)
       .single();
     if (segErr || !seg || seg.user_id !== userId) return json({ error: 'Segment not found' }, 404);
@@ -80,6 +85,14 @@ Deno.serve(async (req) => {
       return json({ ok: true, empty: true });
     }
 
+    // Spoken privacy command ("Ezo, forget that" / "forget the last 10 minutes"): delete instead
+    // of remembering. Nothing from this recording is kept, including the command itself.
+    const command = findForgetCommand(transcript);
+    if (command) {
+      const forgot = await forgetFor(admin, userId, seg, command);
+      return json({ ok: true, forgot });
+    }
+
     await admin
       .from('segments')
       .update({
@@ -89,7 +102,10 @@ Deno.serve(async (req) => {
       .eq('id', seg.id);
 
     // 3. Understand.
-    const extracted = await extract(transcript, seg.started_at, heard);
+    const extracted = await extract(transcript, seg.started_at, heard, tzOffsetMin);
+    for (const item of extracted.items) {
+      item.due_at = fixWeekday(item.title, item.details ?? '', item.due_at ?? null, seg.started_at, tzOffsetMin);
+    }
 
     // Embeddings power search (week 3). If the provider is busy, save the memory anyway
     // with null vectors; they can be backfilled later.
@@ -142,7 +158,7 @@ Deno.serve(async (req) => {
   }
 });
 
-async function extract(transcript: string, startedAt: string, heard: Heard | null): Promise<Extracted> {
+async function extract(transcript: string, startedAt: string, heard: Heard | null, tzOffsetMin: number): Promise<Extracted> {
   const side = heard?.threads.filter((t) => !t.main) ?? [];
   const main = heard?.threads.find((t) => t.main);
   const context = heard
@@ -157,6 +173,7 @@ The transcript below lists lines in order with [thread N] tags.`
     : transcript;
 
   const prompt = `You are the memory of the phone's owner. The recording started at ${startedAt}.
+${calendarContext(startedAt, tzOffsetMin)}
 ${context}
 Speech may mix Urdu and English. Write everything in clear English.
 Return:
@@ -173,7 +190,8 @@ Return:
   topic: at most ONE, 1-3 words: the subject of the main conversation.
 Rules:
 - Each idea/task appears once. details under 15 words, or omit. Do not restate the title.
-- For tasks and events with a known time, set due_at as ISO 8601; otherwise null.
+- For tasks and events with a known day or time, set due_at from the calendar above; otherwise null.
+  Keep the day words that were said for that item in its details ("by Friday", "tomorrow at 10").
 - Return an empty items list if nothing is worth remembering. Never invent anything.
 
 Transcript:
@@ -252,4 +270,46 @@ function editDistance(a: string, b: string): number {
     for (let j = 1; j <= b.length; j++)
       d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length];
+}
+
+/**
+ * Delete the recording that held the command and, for "the last N minutes", every moment of the
+ * user's that started in the N minutes before the command ended. Memories, audio and the day
+ * summaries that could mention them go too (summaries are re-written when the day is opened).
+ */
+async function forgetFor(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  userId: string,
+  seg: { id: string; audio_path: string | null; started_at: string; ended_at: string },
+  command: ReturnType<typeof findForgetCommand> & object,
+): Promise<number> {
+  let targets: { id: string; audio_path: string | null; started_at: string }[] = [seg];
+  if (command.scope === 'window') {
+    const since = new Date(new Date(seg.ended_at).getTime() - command.minutes * 60_000).toISOString();
+    const { data, error } = await admin
+      .from('segments')
+      .select('id, audio_path, started_at')
+      .eq('user_id', userId)
+      .gte('started_at', since)
+      .lte('started_at', seg.ended_at);
+    if (error) throw new Error(`Finding moments to forget failed: ${error.message}`);
+    targets = [seg, ...(data ?? []).filter((x: { id: string }) => x.id !== seg.id)];
+  }
+  const ids = targets.map((t) => t.id);
+  const audio = targets.flatMap((t) => (t.audio_path ? [t.audio_path] : []));
+  // The server doesn't know the phone's time zone, so drop the summary of the UTC day and both
+  // neighbours; past days rewrite their summary automatically next time they're opened.
+  const days = new Set<string>();
+  for (const t of targets) {
+    for (const d of [-1, 0, 1]) days.add(new Date(Date.parse(t.started_at) + d * 86_400_000).toISOString().slice(0, 10));
+  }
+  const mem = await admin.from('memories').delete().eq('user_id', userId).in('segment_id', ids);
+  if (mem.error) throw new Error(mem.error.message);
+  if (audio.length) await admin.storage.from('audio').remove(audio);
+  const del = await admin.from('segments').delete().eq('user_id', userId).in('id', ids);
+  if (del.error) throw new Error(del.error.message);
+  await admin.from('digests').delete().eq('user_id', userId).in('day', [...days]);
+  console.log('forgot by voice', ids.length, command);
+  return ids.length;
 }

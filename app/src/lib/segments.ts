@@ -79,6 +79,9 @@ export async function uploadSegment(
  * the function records 'failed' on the row itself, and Today shows the status.
  */
 export async function processSegment(id: string) {
-  const { error } = await supabase.functions.invoke('process-segment', { body: { segment_id: id } });
+  const { error } = await supabase.functions.invoke('process-segment', {
+    // The phone's time zone, so "by Friday" becomes the right date.
+    body: { segment_id: id, tz_offset_min: -new Date().getTimezoneOffset() },
+  });
   if (error) throw error;
 }

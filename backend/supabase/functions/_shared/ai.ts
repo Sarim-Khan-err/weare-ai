@@ -103,8 +103,8 @@ export async function transcribe(audio: Blob, filename: string): Promise<string>
   return hasNonLatinScript(text) ? await toLatinScript(text) : text;
 }
 
-/** Arabic/Urdu script, including Urdu-specific letters. */
-const NON_LATIN = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+/** Arabic/Urdu script (with Urdu-specific letters) and Devanagari: Whisper often writes spoken Urdu as Hindi. */
+const NON_LATIN = /[ऀ-ॿ؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 export const hasNonLatinScript = (s: string) => NON_LATIN.test(s);
 
 export async function toLatinScript(text: string): Promise<string> {
