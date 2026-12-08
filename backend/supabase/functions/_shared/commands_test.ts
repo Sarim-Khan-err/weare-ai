@@ -38,3 +38,24 @@ Deno.test('wake word heard as "ijo" / "ejo"', () => {
   assertEquals(f('Ye baat private thi, ijo ye bhool jao.'), { scope: 'this' });
   assertEquals(f('Ejo, forget that.'), { scope: 'this' });
 });
+
+Deno.test('anyone nearby can opt out, no wake word needed', () => {
+  for (const said of [
+    "Wait, please don't record me.",
+    'Do not record this conversation.',
+    'Stop recording, yaar.',
+    'Are you recording? Please delete it.',
+    'Bhai mujhe record mat karo.',
+    'Yeh record na karo please.',
+    'Recording band karo abhi.',
+  ]) assertEquals(f(said), { scope: 'this' }, said);
+});
+
+Deno.test('talking about recording is not an opt-out', () => {
+  for (const said of [
+    "I don't record lectures, I take notes.",
+    'Stop recording the lecture at five.',
+    'We should record the podcast tomorrow.',
+    'Recording studio is booked.',
+  ]) assertEquals(f(said), null, said);
+});

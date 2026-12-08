@@ -5,6 +5,10 @@
  *   "Ezo, forget the last 10 minutes" / "last hour"    -> forget everything in that window
  *   Roman Urdu: "Ezo, yeh bhool jao" / "Ezo, isay delete karo" / "Ezo, pichle 10 minute bhool jao"
  *
+ * Anyone nearby can also opt out, without the wake word: "please don't record me", "stop recording",
+ * "record mat karo", "recording band karo". The people around the owner never agreed to be recorded,
+ * so asking is enough: that whole recording is erased, the same as "Ezo, forget that".
+ *
  * Speech-to-text spells a new word like "Ezo" many ways, so the wake word accepts the common
  * mis-hearings. The command must come right after the wake word (within a few words), so a
  * sentence that merely mentions forgetting is not acted on.
@@ -25,6 +29,20 @@ function toMinutes(n: string | undefined, unit: string): number {
   return count * per;
 }
 
+// Asking not to be recorded. First person or an order, so "I don't record lectures" doesn't count.
+const OPT_OUT = [
+  /\b(?:please\s+)?(?:don'?t|do not|dont)\s+record\s+(?:me|us|this|that|it|our|my)\b/,
+  /\b(?:please\s+)?stop\s+recording\b(?!\s+(?:the|a|your)\s+(?:lecture|class|video|song|podcast|show))/,
+  /\bare you recording\b[^.?!]{0,30}[.?!]?\s*(?:please\s+)?(?:delete|stop|turn (?:it|that) off)\b/,
+  /\brecord\s+(?:mat|na|nah|nahi)\s+(?:karo|kro|karein|karen|kijiye|kariye|kar)\b/,
+  /\brecording\s+(?:band|off|bund)\s+(?:karo|kro|kar do|kardo|karein|karen|kijiye|kar dein)\b/,
+];
+
+export function findOptOut(transcript: string): boolean {
+  const t = transcript.toLowerCase().replace(/[“”"’]/g, (c) => (c === '’' ? "'" : ' ')).replace(/\s+/g, ' ');
+  return OPT_OUT.some((re) => re.test(t));
+}
+
 export function findForgetCommand(transcript: string): ForgetCommand | null {
   const t = transcript.toLowerCase().replace(/[“”"]/g, ' ').replace(/\s+/g, ' ');
   // A wake word, then within ~6 words a forget verb, all in one sentence-ish span.
@@ -43,5 +61,5 @@ export function findForgetCommand(transcript: string): ForgetCommand | null {
       return { scope: 'this' };
     }
   }
-  return null;
+  return findOptOut(transcript) ? { scope: 'this' } : null;
 }
