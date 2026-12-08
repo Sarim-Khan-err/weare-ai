@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Weare AI MCP server: gives coding agents (Claude Code, Codex, ...) read-only access
-// to your Weare memories over stdio.
+// to your Weare memories over stdio, plus two small task actions (done, reschedule) that
+// agents ask the user to approve before running.
 //
 //   node src/index.ts login    sign in once (opens your browser)
 //   node src/index.ts whoami   show the signed-in account
@@ -14,7 +15,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 
 import { login } from './login.ts';
-import { askMemory, getDay, openTasks, people, searchMoments } from './memory.ts';
+import { askMemory, completeTask, getDay, openTasks, people, rescheduleTask, searchMoments } from './memory.ts';
 import { supabase } from './supabase.ts';
 
 const NOT_SIGNED_IN = 'Not signed in to Weare. Open a terminal in the Weare AI `mcp` folder, run `npm run login`, then try again.';
@@ -92,6 +93,32 @@ async function serve() {
       annotations: readOnly,
     },
     tool(() => people()),
+  );
+
+  // Actions change the user's data, so they are not read-only: agents ask the user before each call.
+  const action = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+  const taskId = z.string().uuid().describe('Task id from open_tasks');
+
+  server.registerTool(
+    'complete_task',
+    {
+      title: 'Mark a task done',
+      description: 'Mark one of the user’s tasks as done (it shows ticked on their phone). Get the id from open_tasks. Only do this when the user asked.',
+      inputSchema: { id: taskId },
+      annotations: action,
+    },
+    ({ id }) => tool(() => completeTask(id))(),
+  );
+
+  server.registerTool(
+    'reschedule_task',
+    {
+      title: 'Change a task’s due date',
+      description: 'Move one of the user’s tasks to a new due date and time; the phone reminder moves with it. Get the id from open_tasks. Only do this when the user asked.',
+      inputSchema: { id: taskId, due_at: z.string().describe('New due time, ISO 8601 with offset, e.g. 2026-12-11T17:00:00+05:00') },
+      annotations: action,
+    },
+    ({ id, due_at }) => tool(() => rescheduleTask(id, due_at))(),
   );
 
   await server.connect(new StdioServerTransport());

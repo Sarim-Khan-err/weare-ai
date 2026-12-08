@@ -60,7 +60,7 @@ export async function askMemory(question: string): Promise<string> {
 export async function openTasks(): Promise<string> {
   const { data, error } = await supabase
     .from('memories')
-    .select('kind, title, details, due_at, created_at')
+    .select('id, kind, title, details, due_at, created_at')
     .in('kind', ['task', 'event'])
     .eq('done', false)
     .order('due_at', { ascending: true, nullsFirst: false })
@@ -69,7 +69,7 @@ export async function openTasks(): Promise<string> {
   if (error) throw new Error(error.message);
   if (!data?.length) return 'No open tasks.';
   return data
-    .map((t) => `- ${t.title}${t.details ? ` — ${t.details}` : ''}${t.due_at ? ` (due ${when(t.due_at)})` : ''} [${t.kind}, noted ${onlyDate(t.created_at)}]`)
+    .map((t) => `- ${t.title}${t.details ? ` — ${t.details}` : ''}${t.due_at ? ` (due ${when(t.due_at)})` : ''} [${t.kind}, noted ${onlyDate(t.created_at)}, id ${t.id}]`)
     .join('\n');
 }
 
@@ -146,4 +146,31 @@ export async function people(): Promise<string> {
 
 function localDay(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** One open task by id, or a readable error. Row-level security keeps it to the signed-in user's own. */
+async function findTask(id: string) {
+  const { data, error } = await supabase.from('memories').select('id, kind, title, due_at, done').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data || !['task', 'event'].includes(data.kind)) throw new Error('No task with that id. Use open_tasks to get ids.');
+  return data;
+}
+
+/** Mark a task done. The phone's Today screen shows it ticked, and its reminder is dropped. */
+export async function completeTask(id: string): Promise<string> {
+  const t = await findTask(id);
+  if (t.done) return `"${t.title}" was already done.`;
+  const { error } = await supabase.from('memories').update({ done: true }).eq('id', id);
+  if (error) throw new Error(error.message);
+  return `Marked done: "${t.title}".`;
+}
+
+/** Move a task's due date and time (ISO 8601 with offset, e.g. 2026-12-11T17:00:00+05:00). */
+export async function rescheduleTask(id: string, dueAt: string): Promise<string> {
+  const ms = Date.parse(dueAt);
+  if (isNaN(ms)) throw new Error('Use a date and time like 2026-12-11T17:00:00+05:00');
+  const t = await findTask(id);
+  const { error } = await supabase.from('memories').update({ due_at: new Date(ms).toISOString() }).eq('id', id);
+  if (error) throw new Error(error.message);
+  return `"${t.title}" is now due ${when(new Date(ms).toISOString())}.`;
 }
