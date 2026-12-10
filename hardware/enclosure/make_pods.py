@@ -20,11 +20,17 @@ CLEAR = 0.2     # fit clearance per side
 STRAP_W = 24.5  # strap channel width (Whoop-style straps are ~23-24 mm)
 STRAP_T = 2.0   # strap thickness (woven sport-loop straps are ~1.5-2 mm)
 SLOT_L = STRAP_T + 0.6  # slot the strap end threads through
-BAR = 2.0       # width of the bar the strap wraps around
+BAR = 3.0       # width of the bar the strap wraps around (3 mm: 2 mm risked flexing in resin)
 BAR_H = LID     # bar height: same as the lid plate, so the pod gets no thicker
 EDGE = 1.4      # how far down the top edge rounds over
 LIP_T = 0.9     # lid lip wall
-BOARD_Z = LID + 4.6   # XIAO sits on top of the battery (battery 4.2 mm + 0.4 foam)
+# Parts as bought (Digilog.pk, 2026-12-10). All mm.
+BAT = (35.0, 20.0, 6.0)    # 602035 LiPo, 450 mAh (the only small LiPo in stock; 402030 is not sold locally)
+XIAO = (21.0, 17.8, 3.6)   # XIAO ESP32-S3, parts side up, USB-C against the -X wall
+MOTOR = (10.0, 2.7)        # shaftless coin motor, diameter x thickness
+MIC = (14.0, 3.2)          # INMP441 module (round, ~14 mm), sound hole facing up, no header pins
+BOARD_Z = LID + BAT[2] + 0.4   # XIAO sits on top of the battery (0.4 mm foam tape)
+TOP_Z = BOARD_Z            # motor and mic share the battery's top surface, past the XIAO
 USB_Z = BOARD_Z + 1.0 + 1.6  # centre of the XIAO USB-C (on top of the 1 mm PCB)
 
 
@@ -65,11 +71,12 @@ def make(name, L, W, H, r, top_feature):
     shell = shell - usb
 
     # button on the +Y side
-    shell = shell - Manifold.cylinder(WALL * 4, 1.9).rotate([90, 0, 0]).translate([L * 0.18, W / 2 + WALL, LID + 4.5])
+    shell = shell - Manifold.cylinder(WALL * 4, 1.9).rotate([90, 0, 0]).translate([L * 0.18, W / 2 + WALL, LID + 4.3])
 
-    # two microphone ports through the top, 2/3 of the way along
-    for x in (-L * 0.28, L * 0.28):
-        shell = shell - Manifold.cylinder(H, 0.6).translate([x, -W * 0.22, 0])
+    # two microphone ports through the top, over the INMP441's sound hole
+    mx, my = mic_xy(L, W)
+    for dy in (-0.9, 0.9):
+        shell = shell - Manifold.cylinder(H + 2, 0.5).translate([mx, my + dy, 0])
 
     shell = top_feature(shell, L, W, H)
 
@@ -93,6 +100,25 @@ def make(name, L, W, H, r, top_feature):
     return name, shell, lid
 
 
+def free_x0(L):
+    """Start of the free area past the XIAO's far end (0.6 mm gap)."""
+    return -(L / 2 - WALL - 0.4) + XIAO[0] + 0.6
+
+
+def mic_xy(L, W):
+    return free_x0(L) + MIC[0] / 2 + 0.4, W / 2 - WALL - 0.6 - MIC[0] / 2
+
+
+def motor_xy(L, W):
+    return free_x0(L) + MOTOR[0] / 2 + 0.4, -(W / 2 - WALL - 0.6 - MOTOR[0] / 2)
+
+
+def light(shell, L, W, H):
+    # one status-light window over the XIAO, filled with clear resin or a 3 mm light pipe
+    x = -(L / 2 - WALL - 0.4) + 5.0
+    return shell - Manifold.cylinder(H + 2, 1.5).translate([x, 0, 0])
+
+
 # --- top features: the brand's dot row, a light slit, and a glass window ---------------
 def dots(shell, L, W, H):
     for i in range(8):
@@ -113,8 +139,7 @@ def window(shell, L, W, H):
 
 
 DESIGNS = [
-    ("pebble", 42, 30, 14.0, 6.0, dots),     # Whoop-like proportions, dot-matrix LEDs
-    ("tile", 36, 36, 14.0, 9.0, window),     # squircle tile, orb window (aurō-style)
+    ("pebble", 42, 30, 16.0, 6.0, light),    # final: Whoop-like proportions, one status light
 ]
 
 

@@ -1,16 +1,34 @@
-# Ezo band pod: 3D-print enclosures
+# Ezo band pod: final prototype enclosure
 
-`python make_pods.py` regenerates everything in `out/`. `python fitcheck.py` checks that the battery and board fit inside. All sizes are in mm.
+`python make_pods.py` regenerates `out/`. `python fitcheck.py` checks every part fits and nothing touches. All sizes in mm.
 
-| Design | Pod (L×W×H) | With strap bars | Top |
-|---|---|---|---|
-| pebble | 42 × 30 × 14 | 53 × 30 × 14 | row of 8 LED dots |
-| tile | 36 × 36 × 14 | 47 × 36 × 14 | 14 mm round window for a translucent "orb" disc |
+**Final design: pebble, 42 × 30 × 16** (53 × 30 with strap bars), one status-light window on top, two mic holes, side button, USB-C at one end. The tile design was dropped: the mic and motor don't fit in it.
 
-The capsule design was dropped: its round ends can't hold the XIAO.
+It grew from 14 to 16 mm because the only small LiPo sold in Pakistan is the 602035 (6 mm thick), not the 402030 (4 mm). A thinner pod needs an imported 402030 or our own board later.
+
+## Layout inside (bottom to top)
+1. Lid plate (2 mm), strap bars on each end.
+2. **602035 LiPo** (35 × 20 × 6) on foam tape on the lid.
+3. On top of the battery: **XIAO ESP32-S3** at the USB-C end; past it, the **INMP441 mic** (sound hole up, under the two mic holes) on the +Y side and the **10 mm coin motor** on the −Y side.
+4. **4 × 4 mm SMD button** glued against the +Y wall, pressed through the side hole.
+5. Status light: the XIAO's own LED, under a 3 mm window (fill with clear resin or a light pipe). Check the LED's real position on the board before printing.
+
+## Parts list (Digilog.pk, 2026-12-10)
+| Part | Qty | Rs each |
+|---|---|---|
+| Seeed XIAO ESP32-S3 | 1 | 4,500 |
+| INMP441 I2S mic module | 1 | 550 |
+| 602035 LiPo 3.7 V 450 mAh | 2 (1 spare) | 160 |
+| Shaftless coin vibration motor 10 × 2.7 | 2 (1 spare) | 90 |
+| SI2300 N-MOSFET, SOT-23 (motor driver) | 2 | 40 |
+| 1N4148 diode (motor flyback) | 2 | 10 |
+| SMD tactile switch 4 × 4 × 1.5 | 2 | 20 |
+| Thin solderable wire, red and black | 1 each | 30 |
+
+Motor wiring: XIAO pin → SI2300 gate (with a 100 kΩ gate-to-ground pull-down if you have one), motor between 3V3 and drain, 1N4148 across the motor (stripe to 3V3). Battery to the XIAO's BAT pads on the back; it charges through USB-C.
 
 ## Strap mount (changed 2026-12-08)
-The old loops under the lid added about 5 mm. The lid now extends past each end of the pod into a **strap bar with a slot**, like Whoop and Vexo. Each half of a two-piece strap threads through a slot and folds back (sewn or hook-and-loop). Nothing sits under the pod, so the skin-side sensor window stays clear and the bars add no thickness. The slot fits a strap up to 24.5 mm wide and 2.0 mm thick (`STRAP_W`, `STRAP_T`).
+The old loops under the lid added about 5 mm. The lid now extends past each end of the pod into a **strap bar with a slot**, like Whoop and Vexo. Each half of a two-piece strap threads through a slot and folds back (sewn or hook-and-loop). Nothing sits under the pod, so the skin-side sensor window stays clear and the bars add no thickness. The slot fits a strap up to 24.5 mm wide and 2.0 mm thick (`STRAP_W`, `STRAP_T`). Bars are 3 mm wide.
 
 ## Parts
 - `*_shell.stl`: the top shell. It has the USB-C slot lined up with the XIAO's port, a side button hole and 2 microphone holes.
@@ -18,18 +36,14 @@ The old loops under the lid added about 5 mm. The lid now extends past each end 
 - `*.glb`: the assembled model for Blender.
 
 ## What has been checked
-- [x] Every part is a closed, watertight solid, so it can be sliced.
-- [x] A 402030 LiPo (30×20×4.2) on the lid plus a XIAO ESP32-S3 (21×17.8×3.6) stacked on top, with the USB-C end against the wall, don't touch the shell or lid in either design (`fitcheck.py`).
-- [ ] **Microphones.** An INMP441 breakout board (about 14 mm round) does **not** fit with the stack. Use the XIAO ESP32-S3 **Sense** (its PDM mic is on the add-on board; leave the camera off), or a bare INMP441 chip on a small flex board.
-- [x] **Vibration motor (8 mm coin, 8 × 2.7 mm)** fits in both designs, lying on the battery beside the XIAO at the far end from the USB-C (`fitcheck.py`). It buzzes when the Ezo app sends a notification, so you know to check your phone.
-- [x] **Motor plus a 10 mm mic board side by side** in that same space: fits in **pebble** (16.4 mm free past the XIAO), **not in tile** (only 10.4 mm, and the rounded corners clash). **Pebble is the design to print.**
-- [ ] The shell's 2 mic holes must be moved over the mic's final spot, and the side button placed.
-- [ ] The motor needs a small driver (an N-MOSFET such as AO3400 or a 2N7002, plus a flyback diode) between a XIAO pin and the motor. A GPIO pin can't drive it directly.
-- [ ] The strap bars are 2 mm × 2.4 mm in cross-section, which may be weak in PETG. Make a test print and pull test, and set `BAR` to 3 if one flexes.
-- [ ] Physical test print and test fit.
+- [x] Shell and lid are closed, watertight solids.
+- [x] Battery, XIAO, mic, motor and button all fit and none touch each other or the walls (`fitcheck.py`: ALL CLEAR).
+- [ ] INMP441 size assumed 14 mm round; measure the real board. Pull its header pins off.
+- [ ] XIAO LED position under the light window.
+- [ ] Test print and test fit, then a strap pull test.
 
-## Why 14 mm, when Vexo is about 10 mm
-Vexo ships a custom PCB. A XIAO stacked on a 4 mm battery needs about 14 mm here, and a 3 mm battery only saves 0.5 mm. Getting to 10 mm needs our own board. That is the next hardware step after the prototype works.
+## Why not 10 mm like Vexo
+Vexo ships a custom PCB. A XIAO stacked on a 6 mm battery needs 16 mm here. Getting to 10 mm needs our own board. That is the next hardware step after the prototype works.
 
 ## Printing
 - Resin (SLA) gives the smoothest result. For FDM, use PETG with 0.12 mm layers.
