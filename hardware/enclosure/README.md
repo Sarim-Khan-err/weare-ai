@@ -32,3 +32,10 @@ Vexo ships a custom PCB. A XIAO stacked on a 4 mm battery needs about 14 mm here
 - Resin (SLA) gives the smoothest result. For FDM, use PETG with 0.12 mm layers.
 - Print the shell top-down and the lid flat, with the bars on the bed.
 - Clearance is 0.2 mm per side (`CLEAR`).
+
+## What Vexo's build reels show (checked 2026-12-10, `research/vexo-img/`)
+- **Material:** v1/v2 prototypes are **matte-black resin (SLA)** prints, a hinged two-part pod (`haris-v2-*.jpg`). Production moved to **anodised aluminium shells** with resin carriers inside (`kiani-production-parts.png`). So: resin for our prototype too, not PLA.
+- **Thickness:** their v2 resin pods are about as chunky as ours ("looks like a TV" in comments). They only got thin with their **own PCB** (green custom boards in the production photo). 14 mm is fine for a prototype.
+- **Board:** v2 is a **plain XIAO** (base board only; the back of the board is bare, no Sense add-on visible, `v2-24.jpg`, `v2-39.jpg`) with a pouch LiPo soldered on by wires. The mic isn't visible in any frame, so a separate tiny mic is likely. Their band streams audio to the phone over BLE.
+- **So for our mic:** a small PDM or I2S MEMS mic on its own little board (for example a ~10 mm round PDM breakout), wired to the XIAO, placed next to the battery. That keeps the 14 mm stack, unlike the Sense add-on (which Seeed lists at 15 mm total with its expansion board).
+- **Controls:** a pill-shaped side button, one green status LED and a mic pin-hole next to it (`launch-34.jpg`).
