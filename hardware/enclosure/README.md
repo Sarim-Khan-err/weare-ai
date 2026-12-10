@@ -21,7 +21,10 @@ The old loops under the lid added about 5 mm. The lid now extends past each end 
 - [x] Every part is a closed, watertight solid, so it can be sliced.
 - [x] A 402030 LiPo (30×20×4.2) on the lid plus a XIAO ESP32-S3 (21×17.8×3.6) stacked on top, with the USB-C end against the wall, don't touch the shell or lid in either design (`fitcheck.py`).
 - [ ] **Microphones.** An INMP441 breakout board (about 14 mm round) does **not** fit with the stack. Use the XIAO ESP32-S3 **Sense** (its PDM mic is on the add-on board; leave the camera off), or a bare INMP441 chip on a small flex board.
-- [ ] Vibration motor and button are not placed yet.
+- [x] **Vibration motor (8 mm coin, 8 × 2.7 mm)** fits in both designs, lying on the battery beside the XIAO at the far end from the USB-C (`fitcheck.py`). It buzzes when the Ezo app sends a notification, so you know to check your phone.
+- [x] **Motor plus a 10 mm mic board side by side** in that same space: fits in **pebble** (16.4 mm free past the XIAO), **not in tile** (only 10.4 mm, and the rounded corners clash). **Pebble is the design to print.**
+- [ ] The shell's 2 mic holes must be moved over the mic's final spot, and the side button placed.
+- [ ] The motor needs a small driver (an N-MOSFET such as AO3400 or a 2N7002, plus a flyback diode) between a XIAO pin and the motor. A GPIO pin can't drive it directly.
 - [ ] The strap bars are 2 mm × 2.4 mm in cross-section, which may be weak in PETG. Make a test print and pull test, and set `BAR` to 3 if one flexes.
 - [ ] Physical test print and test fit.
 
