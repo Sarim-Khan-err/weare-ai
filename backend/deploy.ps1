@@ -14,7 +14,7 @@ foreach ($m in $migrations) {
   if ($LASTEXITCODE -ne 0) { throw "Migration failed: $m" }
 }
 
-$functions = @('process-segment', 'ask', 'digest', 'transcribe', 'backfill-embeddings', 'delete-account', 'send-email')
+$functions = @('process-segment', 'ask', 'digest', 'transcribe', 'backfill-embeddings', 'delete-account', 'send-email', 'add-event')
 Write-Host "Deploying: $($functions -join ', ')"
 npx supabase functions deploy @functions --remote=$ref --use-api --yes
 # The eval harness checks its own private token (x-eval-token), not a user login.

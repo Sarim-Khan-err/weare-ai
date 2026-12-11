@@ -1,10 +1,10 @@
 // Send an approved "Hey Dot, email …" draft from the owner's own Gmail.
-// POST { action_id, to: string[] } with the user's auth header.
+// POST { action_id, to: string[], body?: string (the owner's edit) } with the user's auth header.
 // Errors the app handles: 401 not signed in, 409 not_connected (no Gmail permission yet), 400 need_address.
-// Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (the same OAuth client as Google sign-in).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { cors, json } from '../_shared/ai.ts';
+import { googleAccess, NotConnected } from '../_shared/google.ts';
 import { mimeMessage, validEmails } from '../_shared/mail.ts';
 
 Deno.serve(async (req) => {
@@ -28,34 +28,19 @@ Deno.serve(async (req) => {
     if (!action || action.kind !== 'email') return json({ error: 'No such email' }, 404);
     if (action.status !== 'proposed' && action.status !== 'approved') return json({ error: 'Already handled' }, 409);
 
-    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const { data: tok } = await admin.from('google_tokens').select('refresh_token').eq('user_id', user.id).maybeSingle();
-    if (!tok) return json({ error: 'not_connected' }, 409);
-
-    const tr = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: Deno.env.get('GOOGLE_CLIENT_ID') ?? '',
-        client_secret: Deno.env.get('GOOGLE_CLIENT_SECRET') ?? '',
-        refresh_token: tok.refresh_token,
-        grant_type: 'refresh_token',
-      }),
-    });
-    const t = await tr.json();
-    if (!tr.ok || !t.access_token) {
-      console.warn('google token refresh failed', tr.status, t.error);
-      // Revoked or expired permission: forget it so the app asks again.
-      if (t.error === 'invalid_grant') await admin.from('google_tokens').delete().eq('user_id', user.id);
-      return json({ error: 'not_connected' }, 409);
+    let access: string;
+    try {
+      access = await googleAccess(user.id, 'gmail');
+    } catch (e) {
+      if (e instanceof NotConnected) return json({ error: 'not_connected' }, 409);
+      throw e;
     }
-    if (typeof t.scope === 'string' && !t.scope.includes('gmail.send')) return json({ error: 'not_connected' }, 409);
 
-    const d = action.draft ?? {};
+    const d = { ...(action.draft ?? {}), ...(typeof body.body === 'string' ? { body: body.body.slice(0, 20000) } : {}) };
     const raw = mimeMessage({ to, subject: d.subject || action.title, body: d.body || '' });
     const sr = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${t.access_token}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ raw }),
     });
     if (!sr.ok) {

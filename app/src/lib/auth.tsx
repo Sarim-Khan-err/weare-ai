@@ -12,16 +12,17 @@ type Ctx = {
   session: Session | null;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
-  connectGmail: () => Promise<void>;
+  connectGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
 type GoogleExtra = { scopes?: string; queryParams?: Record<string, string> };
 
 /** Sending approved emails from the owner's Gmail, asked for with "Connect Gmail". */
-const GMAIL_SEND = 'https://www.googleapis.com/auth/gmail.send';
+// Gmail send + Calendar events, asked together so the owner connects Google once.
+const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/calendar.events';
 // "offline" + "consent" make Google return a refresh token every time, not just the first.
-const OFFLINE = { access_type: 'offline', prompt: 'consent' };
+const OFFLINE = { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' };
 
 async function saveGoogleToken(refreshToken: string) {
   // Saved through a server function: the app can write its Gmail permission but never read it back.
@@ -74,9 +75,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (exchangeError) throw exchangeError;
   }
 
-  /** Ask Google for permission to send email (separate from sign-in, so sign-in never depends on it). */
-  async function connectGmail() {
-    await signInWithGoogle({ scopes: GMAIL_SEND, queryParams: OFFLINE });
+  /** Ask Google for permission to send email and add events (separate from sign-in, so sign-in never depends on it). */
+  async function connectGoogle() {
+    await signInWithGoogle({ scopes: GOOGLE_SCOPES, queryParams: OFFLINE });
   }
 
   async function signOut() {
@@ -84,7 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, signInWithGoogle: () => signInWithGoogle(), connectGmail, signOut }}>
+    <AuthContext.Provider value={{ session, loading, signInWithGoogle: () => signInWithGoogle(), connectGoogle, signOut }}>
       {children}
     </AuthContext.Provider>
   );

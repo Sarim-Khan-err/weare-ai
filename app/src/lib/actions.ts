@@ -35,12 +35,28 @@ export async function rememberContacts(userId: string, pairs: { name: string; em
 }
 
 /** Send from the owner's Gmail. 'not_connected' means Gmail permission is missing or was revoked. */
-export async function sendEmail(actionId: string, to: string[]): Promise<'sent' | 'not_connected'> {
-  const { data, error } = await supabase.functions.invoke('send-email', { body: { action_id: actionId, to } });
-  if (!error && data?.sent) return 'sent';
+export async function sendEmail(actionId: string, to: string[], body?: string): Promise<'sent' | 'not_connected'> {
+  return callGoogle('send-email', { action_id: actionId, to, ...(body !== undefined ? { body } : {}) }, 'sent');
+}
+
+/** Add to the owner's Google Calendar, inviting guests. */
+export async function addEvent(actionId: string, guests: string[]): Promise<'added' | 'not_connected'> {
+  return callGoogle('add-event', { action_id: actionId, guests }, 'added');
+}
+
+const FRIENDLY: Record<string, string> = {
+  need_address: 'Add an email address first.',
+  need_time: 'Dot did not hear a time for this.',
+  'Already handled': 'This was already done.',
+};
+
+async function callGoogle<T extends string>(fn: string, payload: object, okKey: T): Promise<T | 'not_connected'> {
+  const { data, error } = await supabase.functions.invoke(fn, { body: payload });
+  if (!error && data?.[okKey]) return okKey;
   // Errors from the function arrive as a Response on error.context.
   const ctx = (error as { context?: Response } | null)?.context;
   const body: { error?: string } | null = ctx?.json ? await ctx.json().catch(() => null) : data;
   if (body?.error === 'not_connected') return 'not_connected';
-  throw new Error(body?.error ?? error?.message ?? 'Could not send');
+  const code = body?.error ?? error?.message ?? 'Could not do that';
+  throw new Error(FRIENDLY[code] ?? code);
 }

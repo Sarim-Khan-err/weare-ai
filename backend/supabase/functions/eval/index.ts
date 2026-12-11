@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
     timing.understand_ms = Date.now() - t1;
     const asks = ownerAsks(heard, transcript);
     const t2 = Date.now();
-    const actions = asks.length ? await draftActions(people, asks, transcript, startedAt) : [];
+    const actions = asks.length ? await draftActions(people, asks, transcript, startedAt, tz) : [];
     timing.actions_ms = Date.now() - t2;
     timing.total_ms = Date.now() - t0;
     return json({ transcript, heard, focus, extracted, asks, actions, timing, used_whisper: heard === null });

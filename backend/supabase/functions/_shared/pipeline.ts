@@ -1,7 +1,7 @@
 // The understanding half of process-segment, with no database: listen -> focus -> extract -> filter -> asks.
 // process-segment saves what this returns; the eval function scores it against known answers.
 
-import { calendarContext, fixWeekday } from './calendar.ts';
+import { calendarContext, fixWeekday, offsetLabel } from './calendar.ts';
 import { findAsks, findForgetCommand } from './commands.ts';
 import { focusHeard } from './focus.ts';
 import { keepGrounded } from './grounding.ts';
@@ -241,11 +241,13 @@ const ACTION_KINDS = new Set(['email', 'message', 'calendar', 'task', 'computer'
  */
 export async function draftActions(
   people: { title: string; details: string | null }[], asks: string[], transcript: string, startedAt: string,
+  tzOffsetMin = 300,
 ): Promise<Draft[]> {
   const met = people.map((p) => `- ${p.title}${p.details ? `: ${p.details}` : ''}`).join('\n');
 
   const prompt = `The owner asked their assistant Dot to do things. Draft each request so the owner can approve it with one tap.
 Recording started at ${startedAt}.
+${calendarContext(startedAt, tzOffsetMin)}
 People the owner met or talked about in the last day:
 ${met || '(none recorded)'}
 
@@ -263,13 +265,15 @@ For each request return:
 - to: names (and emails if they were said) of who it goes to, or [].
 - subject, body: for email/message, a short, warm, specific draft in the owner's voice, using what was said.
   Never invent facts, prices or promises. Sign off with no name.
-- when: ISO time for calendar items if a time was said, else null. where: place if said.
+- when: for calendar items, the start as ISO 8601 with the owner's UTC offset (${offsetLabel(tzOffsetMin)}),
+  e.g. "2026-12-11T15:00:00${offsetLabel(tzOffsetMin)}", if a day or time was said, else null. A day with no time: 10:00.
+  minutes: how long, if said, else 30 (60 for a meeting with others). where: place or "Google Meet" if said.
 - steps: for computer/other, 1-4 plain steps the agent should take.
 Skip a request only if it is not something to do. Never invent recipients who were not mentioned.`;
 
   const text = await generate({
     prompt,
-    system: 'Reply with JSON only: {"actions": [{"kind": string, "title": string, "said": string, "to": [string], "subject": string, "body": string, "when": string|null, "where": string, "steps": [string]}]}.',
+    system: 'Reply with JSON only: {"actions": [{"kind": string, "title": string, "said": string, "to": [string], "subject": string, "body": string, "when": string|null, "minutes": number, "where": string, "steps": [string]}]}.',
     schema: {
       type: 'OBJECT',
       properties: {
@@ -280,7 +284,7 @@ Skip a request only if it is not something to do. Never invent recipients who we
             properties: {
               kind: { type: 'STRING', enum: [...ACTION_KINDS] }, title: { type: 'STRING' }, said: { type: 'STRING' },
               to: { type: 'ARRAY', items: { type: 'STRING' } }, subject: { type: 'STRING' }, body: { type: 'STRING' },
-              when: { type: 'STRING', nullable: true }, where: { type: 'STRING' }, steps: { type: 'ARRAY', items: { type: 'STRING' } },
+              when: { type: 'STRING', nullable: true }, minutes: { type: 'NUMBER' }, where: { type: 'STRING' }, steps: { type: 'ARRAY', items: { type: 'STRING' } },
             },
             required: ['kind', 'title', 'said'],
           },
@@ -301,6 +305,7 @@ Skip a request only if it is not something to do. Never invent recipients who we
         to: Array.isArray(a.to) ? a.to : [],
         subject: a.subject ?? '', body: a.body ?? '',
         when: a.when && !isNaN(Date.parse(String(a.when))) ? a.when : null,
+        minutes: Number(a.minutes) > 0 && Number(a.minutes) <= 12 * 60 ? Math.round(Number(a.minutes)) : 30,
         where: a.where ?? '', steps: Array.isArray(a.steps) ? a.steps : [],
       },
     }));

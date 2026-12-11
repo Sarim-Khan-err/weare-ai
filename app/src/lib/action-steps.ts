@@ -1,6 +1,8 @@
 // Pure helpers for proposed actions (no app imports, so tests can load them directly).
 export type ActionKind = 'email' | 'message' | 'calendar' | 'task' | 'computer' | 'other';
-export type ActionDraft = { to?: string[]; subject?: string; body?: string; when?: string | null; where?: string; steps?: string[] };
+export type ActionDraft = {
+  to?: string[]; subject?: string; body?: string; when?: string | null; minutes?: number; where?: string; steps?: string[];
+};
 export type ProposedAction = {
   id: string;
   kind: ActionKind;

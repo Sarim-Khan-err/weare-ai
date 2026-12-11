@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
         const dayStart = new Date(Date.parse(seg.started_at) - 18 * 3600_000).toISOString();
         const { data: people } = await admin.from('memories').select('title, details').eq('user_id', userId)
           .eq('kind', 'person').gte('created_at', dayStart).limit(30);
-        const drafts = await draftActions(people ?? [], asks, transcript, seg.started_at);
+        const drafts = await draftActions(people ?? [], asks, transcript, seg.started_at, tzOffsetMin);
         if (drafts.length) {
           const { error: actErr } = await admin.from('actions').insert(
             drafts.map((d) => ({ user_id: userId, segment_id: seg.id, kind: d.kind, title: d.title, said: d.said, draft: d.draft })),
