@@ -10,7 +10,7 @@ Set-Location $PSScriptRoot
 $migrations = @('supabase/migrations/0006_search_by_time_and_words.sql', 'supabase/migrations/0007_loose_ends.sql', 'supabase/migrations/0008_actions.sql')
 foreach ($m in $migrations) {
   Write-Host "Applying $m"
-  npx supabase db query --remote=$ref (Get-Content $m -Raw)
+  npx supabase db query --remote=$ref -f $m --yes
   if ($LASTEXITCODE -ne 0) { throw "Migration failed: $m" }
 }
 
