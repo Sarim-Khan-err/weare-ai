@@ -3,7 +3,7 @@
     <service
       android:name="ai.weare.clock.ListenTileService"
       android:exported="true"
-      android:label="Weare"
+      android:label="Dot"
       android:icon="@android:drawable/ic_btn_speak_now"
       android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
       <intent-filter>

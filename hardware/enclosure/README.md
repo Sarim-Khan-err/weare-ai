@@ -1,4 +1,4 @@
-# Ezo band pod: final prototype enclosure
+# Dot band pod: final prototype enclosure
 
 `python make_pods.py` regenerates `out/`. `python fitcheck.py` checks every part fits and nothing touches. All sizes in mm.
 

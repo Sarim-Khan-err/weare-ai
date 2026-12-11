@@ -8,7 +8,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
 /**
- * "Ezo" tile in the Quick Settings panel. Tapping it opens Ezo and switches always-on
+ * "Dot" tile in the Quick Settings panel. Tapping it opens Dot and switches always-on
  * listening on or off (Android only lets an app start the microphone while it's visible,
  * so the tile brings the app forward rather than toggling silently).
  */
@@ -16,7 +16,7 @@ class ListenTileService : TileService() {
   override fun onStartListening() {
     qsTile?.apply {
       state = Tile.STATE_INACTIVE
-      label = "Ezo"
+      label = "Dot"
       updateTile()
     }
   }

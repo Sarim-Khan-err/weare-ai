@@ -1,4 +1,4 @@
-# Weare AI
+# Dot AI
 
 A personal AI memory. It listens through your day, remembers conversations, ideas, people and plans, lets you ask about them, and later hands context to coding agents over MCP.
 

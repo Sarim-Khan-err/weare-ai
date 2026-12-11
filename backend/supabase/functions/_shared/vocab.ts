@@ -1,7 +1,7 @@
 /**
  * Names and words speech-to-text gets wrong for Pakistani speakers ("Pilal" for Bilal), so every
  * transcription step is told how they are usually spelled. Built in, nothing for the user to set up:
- * common Pakistani names, cities and universities, plus the people Ezo has already heard this owner
+ * common Pakistani names, cities and universities, plus the people Dot has already heard this owner
  * talk about most.
  */
 export const PAKISTANI_NAMES = [
@@ -22,7 +22,7 @@ export const PAKISTANI_NAMES = [
 export const PAKISTANI_PLACES = [
   'Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Peshawar', 'Quetta', 'Multan', 'Faisalabad', 'Sialkot',
   'Gujranwala', 'Hyderabad', 'DHA', 'Gulberg', 'Bahria Town', 'Clifton', 'Saddar', 'Blue Area',
-  'NUST', 'LUMS', 'FAST', 'COMSATS', 'IBA', 'UET', 'GIKI', 'NED', 'PU', 'Aga Khan', 'Ezo',
+  'NUST', 'LUMS', 'FAST', 'COMSATS', 'IBA', 'UET', 'GIKI', 'NED', 'PU', 'Aga Khan', 'Dot',
 ];
 
 /** Work words founders and students mix into Urdu that speech-to-text mangles ("biztek" for pitch deck). */
@@ -54,7 +54,7 @@ export function topPeople(peopleHeard: string[]): string[] {
 
 /** Short list for Whisper's prompt (it only reads ~224 tokens): this owner's people, then a few places. */
 export function whisperNames(people: string[]): string {
-  const words = [...people, 'Ezo', 'NUST', 'LUMS', 'Lahore', 'Karachi', 'Islamabad', 'pitch deck', 'prototype', 'deadline'];
+  const words = [...people, 'Dot', 'NUST', 'LUMS', 'Lahore', 'Karachi', 'Islamabad', 'pitch deck', 'prototype', 'deadline'];
   return [...new Set(words)].join(', ');
 }
 

@@ -8,7 +8,7 @@ Deno.test('people heard most come first; roles and case-duplicates dropped', () 
 
 Deno.test('Whisper gets a short prompt; the model steps get the full Pakistani list', () => {
   const w = whisperNames(['Bilal']);
-  assert(w.startsWith('Bilal, Ezo'));
+  assert(w.startsWith('Bilal, Dot'));
   assert(w.length < 400);
   const h = vocabHint(['Zaynab']);
   assertStringIncludes(h, 'People this person talks about: Zaynab.');

@@ -39,7 +39,7 @@ export function SideDrawer({ open, onClose, children }: { open: boolean; onClose
       </Animated.View>
       <Animated.View style={[s.panel, { width: panelWidth, transform: [{ translateX }] }]}>
         <SafeAreaView style={[s.flex, { paddingTop: webTopSpace }]} edges={['top', 'bottom', 'left']}>
-          <Text style={s.brand}>ezo</Text>
+          <Text style={s.brand}>dot</Text>
           {children}
         </SafeAreaView>
       </Animated.View>

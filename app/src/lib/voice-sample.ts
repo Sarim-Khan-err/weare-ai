@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
  */
 export const SAMPLE_SECONDS = 12;
 export const READ_ALOUD =
-  'Hi, this is my voice for Ezo. Main aaj kal bohat meetings karta hoon, aur Ezo mere tasks yaad rakhta hai. One, two, three, four, five.';
+  'Hi, this is my voice for Dot. Main aaj kal bohat meetings karta hoon, aur Dot mere tasks yaad rakhta hai. One, two, three, four, five.';
 
 async function path() {
   const { data } = await supabase.auth.getUser();

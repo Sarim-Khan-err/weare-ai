@@ -1,6 +1,6 @@
-# Weare MCP server
+# Dot MCP server
 
-Gives coding agents (Claude Code, Codex, any MCP client) access to your Weare memories, plus three small task actions, so you can say things like *"check what Shahzad asked for and add it to the backlog"*.
+Gives coding agents (Claude Code, Codex, any MCP client) access to your Dot memories, plus three small task actions, so you can say things like *"check what Shahzad asked for and add it to the backlog"*.
 
 It runs on your computer over stdio and reads your memories **as you**: you sign in once with the same Google account as the app, and row-level security limits it to your own data. No admin keys are stored.
 
@@ -17,7 +17,7 @@ It runs on your computer over stdio and reads your memories **as you**: you sign
 | `add_task(title, details?, due_at?)` | **Action.** Add a task; it shows on your phone's Today screen with a reminder |
 | `complete_task(id)` | **Action.** Mark a task done (id from `open_tasks`); it shows ticked on your phone |
 | `reschedule_task(id, due_at)` | **Action.** Move a task's due date and time; the phone reminder moves with it |
-| `approved_actions()` | Requests the user spoke to the band ("Hey Ezo, update my pricing page") and approved on their phone. This is how the band controls your computer: ask Claude Code or Codex to "check Ezo" and it does them |
+| `approved_actions()` | Requests the user spoke to the band ("Hey Dot, update my pricing page") and approved on their phone. This is how the band controls your computer: ask Claude Code or Codex to "check Dot" and it does them |
 | `finish_action(id, result, ok)` | **Action.** Report an approved request done (or why not); it clears from the phone |
 
 The actions change your data, so they are not marked read-only: your agent asks you before each one runs. They only touch your own tasks.

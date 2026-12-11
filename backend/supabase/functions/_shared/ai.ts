@@ -1,7 +1,7 @@
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { vocabHint, whisperNames } from "./vocab.ts";
 
-// Shared AI + HTTP helpers for Weare AI edge functions.
+// Shared AI + HTTP helpers for Dot AI edge functions.
 //
 // Secrets: GROQ_API_KEY, GEMINI_API_KEY.
 // Optional overrides (no redeploy needed): WHISPER_MODEL, GEMINI_MODEL, EMBED_MODEL, GROQ_LLM_MODEL.

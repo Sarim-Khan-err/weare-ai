@@ -1,21 +1,24 @@
 /**
  * Spoken privacy commands, found in a transcript without any AI call (fast and predictable).
  *
- *   "Ezo, forget that" / "Ezo, delete this"            -> forget this recording
- *   "Ezo, forget the last 10 minutes" / "last hour"    -> forget everything in that window
- *   Roman Urdu: "Ezo, yeh bhool jao" / "Ezo, isay delete karo" / "Ezo, pichle 10 minute bhool jao"
+ *   "Dot, forget that" / "Dot, delete this"            -> forget this recording
+ *   "Dot, forget the last 10 minutes" / "last hour"    -> forget everything in that window
+ *   Roman Urdu: "Dot, yeh bhool jao" / "Dot, isay delete karo" / "Dot, pichle 10 minute bhool jao"
  *
  * Anyone nearby can also opt out, without the wake word: "please don't record me", "stop recording",
  * "record mat karo", "recording band karo". The people around the owner never agreed to be recorded,
- * so asking is enough: that whole recording is erased, the same as "Ezo, forget that".
+ * so asking is enough: that whole recording is erased, the same as "Dot, forget that".
  *
- * Speech-to-text spells a new word like "Ezo" many ways, so the wake word accepts the common
- * mis-hearings. The command must come right after the wake word (within a few words), so a
+ * The wake word is strict (see WAKE): start of a sentence, "hey Dot" or "Dot,". The command must come right after the wake word (within a few words), so a
  * sentence that merely mentions forgetting is not acted on.
  */
 export type ForgetCommand = { scope: 'this' } | { scope: 'window'; minutes: number };
 
-const WAKE = String.raw`(?:hey\s+|ok(?:ay)?\s+)?(?:ezo|e-zo|ezoh|eezo|izo|izzo|ijo|ijjo|ejo|eejo|eso|esso|azo|ezio|weare)\b[,.!]?`;
+// "Dot" is also an everyday word ("dot com", "polka dot"), so the wake word only counts at the start of a
+// sentence and either after "hey/ok/hi" or followed by a comma: "Hey Dot, …", "Okay Dot …", "Dot, …".
+// Common mis-hearings of "Dot" are accepted; "that"/"what" are not, they are far too common.
+const DOT = String.raw`(?:dot|dott|dut|dutt|daat|doht|dawt)`;
+const WAKE = String.raw`(?:^|(?<=[.?!]\s*))(?:(?:hey|hi|ok(?:ay)?)\s+${DOT}\b[,.!]?|${DOT},)`;
 const FORGET = String.raw`(?:forget|delete|erase|remove|bhool\s+ja(?:o|ao|en|ein)?|bhul\s+ja(?:o|ao)?|mita\s+do|delete\s+kar(?:o|do|dein|en)?|hata\s+do)`;
 const NUM_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30,
@@ -65,7 +68,7 @@ export function findForgetCommand(transcript: string): ForgetCommand | null {
 }
 
 /**
- * Requests to Ezo ("Hey Ezo, email the founders I met today"), found without an AI call.
+ * Requests to Dot ("Hey Dot, email the founders I met today"), found without an AI call.
  * Returns each request's words after the wake word, up to the end of its sentence. Forget commands
  * and very short fragments are skipped. The caller turns these into proposed actions that the owner
  * approves on the phone; nothing is done from here.

@@ -56,7 +56,7 @@ export async function login(): Promise<string> {
       else reject(new Error(err ?? 'No code returned'));
     });
     server.listen(LOGIN_PORT, '127.0.0.1', () => {
-      console.error(`Opening your browser to sign in to Weare...\nIf it doesn't open, visit:\n${data.url}\n`);
+      console.error(`Opening your browser to sign in to Dot...\nIf it doesn't open, visit:\n${data.url}\n`);
       openBrowser(data.url);
     });
     server.on('error', (e) => {

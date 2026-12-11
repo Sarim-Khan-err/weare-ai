@@ -4,5 +4,5 @@ import { hasNonLatinScript } from './ai.ts';
 Deno.test('Hindi (Devanagari) and Urdu script both count as non-Latin; Roman Urdu does not', () => {
   assert(hasNonLatinScript('इजो ये भूल जाओ'));
   assert(hasNonLatinScript('یہ بھول جاؤ'));
-  assertEquals(hasNonLatinScript('Ezo, yeh bhool jao'), false);
+  assertEquals(hasNonLatinScript('Dot, yeh bhool jao'), false);
 });

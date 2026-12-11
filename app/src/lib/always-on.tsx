@@ -205,7 +205,7 @@ export function AlwaysOnProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (__DEV__) console.log('[always-on] start failed', err);
         const denied = err instanceof Error && err.message.includes('permission');
-        setError(denied ? 'Ezo needs the microphone to listen.' : 'Couldn’t start listening. Try again.');
+        setError(denied ? 'Dot needs the microphone to listen.' : 'Couldn’t start listening. Try again.');
         // A permission "no" is the user's choice: remember it. Anything else (e.g. Android refusing
         // to start the mic while the app isn't visible) is retried next time the app opens.
         if (denied) setOn(false);

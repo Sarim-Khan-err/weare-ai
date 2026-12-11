@@ -29,7 +29,7 @@ export function SignIn() {
     <SafeAreaView style={s.root}>
       <View style={s.center}>
         <AuraOrb size={300} />
-        <Text style={s.brand}>ezo</Text>
+        <Text style={s.brand}>dot</Text>
         <Text style={s.tag}>Your day, remembered.</Text>
       </View>
 

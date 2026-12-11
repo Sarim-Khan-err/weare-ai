@@ -2,7 +2,7 @@
 
 ## 1. Free tiers can't ship to real users
 
-Google's free Gemini API tier may use what you send to improve its products. The paid tier is listed as not used for that, but check the "Used to improve our products" row for the exact model on the [pricing page](https://ai.google.dev/gemini-api/docs/pricing) before launch. That contradicts Ezo's privacy promise, so before the first pilot users:
+Google's free Gemini API tier may use what you send to improve its products. The paid tier is listed as not used for that, but check the "Used to improve our products" row for the exact model on the [pricing page](https://ai.google.dev/gemini-api/docs/pricing) before launch. That contradicts Dot's privacy promise, so before the first pilot users:
 
 1. Turn on billing for the Google Cloud project that owns `GEMINI_API_KEY` (or create a key in a billed project), then
    `npx supabase secrets set GEMINI_API_KEY=... --remote=shplbytbkrfrxamzydqa`.
@@ -34,7 +34,7 @@ A student with 1 hour a day is about a third of that (~$6/month).
 ### Ways to bring it down (in order of impact)
 
 1. **The phone's speech detection** already throws away silence, fans and traffic before upload. The kept minutes are the whole bill, so measure them first.
-2. **Batch processing at half price.** Moments don't need to be understood within seconds. The Gemini Batch API is about 50% cheaper. Process during the day in batches and keep live processing only for "Ezo, forget that".
+2. **Batch processing at half price.** Moments don't need to be understood within seconds. The Gemini Batch API is about 50% cheaper. Process during the day in batches and keep live processing only for "Dot, forget that".
 3. **A cheaper model for listening.** Flash-Lite, or Whisper on Groq for transcription ($0.111/hour for large-v3, $0.04/hour for turbo, see [Groq pricing](https://groq.com/pricing)) plus Gemini only for extraction: 3 h/day ≈ $0.12–0.33/day for transcription.
 4. **Skip the voice sample** once the server knows the user's voice well (or send it only for moments with more than one voice).
 5. **Price tiers**: a plan with a daily cap (e.g. 2 h of kept speech), and "Pro" for heavy users.

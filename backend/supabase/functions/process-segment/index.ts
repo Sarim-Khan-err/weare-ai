@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, empty: true });
     }
 
-    // Spoken privacy command ("Ezo, forget that" / "forget the last 10 minutes"): delete instead
+    // Spoken privacy command ("Dot, forget that" / "forget the last 10 minutes"): delete instead
     // of remembering. Nothing from this recording is kept, including the command itself.
     const command = findForgetCommand(transcript);
     if (command) {
@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
       if (memErr) throw new Error(`Saving memories failed: ${memErr.message}`);
     }
 
-    // Requests to Ezo ("Hey Ezo, email the founders I met today") become proposed actions,
+    // Requests to Dot ("Hey Dot, email the founders I met today") become proposed actions,
     // approved on the phone. Only the owner's own words count; TV and other people can't trigger one.
     const ownerWords = heard ? heard.utterances.filter((u) => /^me$/i.test(u.speaker)).map((u) => u.text).join('. ') : transcript;
     let proposed: string[] = [];
@@ -415,7 +415,7 @@ async function draftActions(
     .eq('kind', 'person').gte('created_at', dayStart).limit(30);
   const met = (people ?? []).map((p: { title: string; details: string | null }) => `- ${p.title}${p.details ? `: ${p.details}` : ''}`).join('\n');
 
-  const prompt = `The owner asked their assistant Ezo to do things. Draft each request so the owner can approve it with one tap.
+  const prompt = `The owner asked their assistant Dot to do things. Draft each request so the owner can approve it with one tap.
 Recording started at ${startedAt}.
 People the owner met or talked about in the last day:
 ${met || '(none recorded)'}

@@ -32,7 +32,7 @@ export default function Settings() {
   const askDeleteAccount = () =>
     confirmDestructive(
       'Delete your account?',
-      'Every moment, task, person, chat and recording is deleted from Ezo’s servers and this phone. This can’t be undone.',
+      'Every moment, task, person, chat and recording is deleted from Dot’s servers and this phone. This can’t be undone.',
       'Continue',
       () =>
         confirmDestructive('Are you sure?', 'Your account and all your memories will be gone for good.', 'Delete everything', async () => {
@@ -151,7 +151,7 @@ export default function Settings() {
 /** Standard confirm-before-sign-out. Alert is a no-op on web, so use the browser's confirm there. */
 function confirmSignOut(signOut: () => void) {
   if (Platform.OS === 'web') {
-    if (window.confirm('Sign out of Ezo?')) signOut();
+    if (window.confirm('Sign out of Dot?')) signOut();
     return;
   }
   Alert.alert('Sign out?', 'Your memories stay safe in your account.', [

@@ -37,7 +37,7 @@ export function phoneStep(a: Pick<ProposedAction, 'kind' | 'title' | 'draft'>): 
     case 'message':
       return d.body ? { type: 'share', text: d.body } : { type: 'none' };
     case 'calendar':
-      return d.when ? { type: 'calendar', title: a.title, when: d.when, notes: d.where ? `At ${d.where}` : 'Added from Ezo' } : { type: 'none' };
+      return d.when ? { type: 'calendar', title: a.title, when: d.when, notes: d.where ? `At ${d.where}` : 'Added from Dot' } : { type: 'none' };
     case 'computer':
     case 'other':
       return { type: 'agent' };

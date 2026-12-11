@@ -11,7 +11,7 @@ import { hasVoiceSample, READ_ALOUD, removeVoiceSample, SAMPLE_SECONDS, saveVoic
 
 type State = 'loading' | 'none' | 'saved' | 'recording' | 'saving';
 
-/** Settings card: record a short sample of your voice so Ezo can tell your lines ("Me") from others'. */
+/** Settings card: record a short sample of your voice so Dot can tell your lines ("Me") from others'. */
 export function VoiceCard() {
   const recorder = useAudioRecorder(SPEECH_RECORDING);
   const [state, setState] = useState<State>('loading');
@@ -80,7 +80,7 @@ export function VoiceCard() {
   };
 
   const remove = () =>
-    confirmDestructive('Remove your voice sample?', 'Ezo will stop marking your lines as “Me”.', 'Remove', async () => {
+    confirmDestructive('Remove your voice sample?', 'Dot will stop marking your lines as “Me”.', 'Remove', async () => {
       try {
         await removeVoiceSample();
         setState('none');
@@ -95,8 +95,8 @@ export function VoiceCard() {
       <Text style={s.title}>Your voice</Text>
       <Text style={s.body}>
         {state === 'saved'
-          ? 'Ezo knows your voice and marks your lines as “Me”.'
-          : `Record ${SAMPLE_SECONDS} seconds so Ezo can tell you apart from the people around you.`}
+          ? 'Dot knows your voice and marks your lines as “Me”.'
+          : `Record ${SAMPLE_SECONDS} seconds so Dot can tell you apart from the people around you.`}
       </Text>
 
       {state === 'recording' && (

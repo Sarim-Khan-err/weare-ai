@@ -26,7 +26,7 @@ function formatMoment(m: Moment, withTranscript = false) {
   return lines.join('\n');
 }
 
-/** Ask Weare a question; answered from the user's memories with citations. Not saved to chat history. */
+/** Ask Dot a question; answered from the user's memories with citations. Not saved to chat history. */
 export async function askMemory(question: string): Promise<string> {
   const token = await accessToken();
   if (!token) throw new Error('Not signed in');
@@ -37,7 +37,7 @@ export async function askMemory(question: string): Promise<string> {
   });
   const text = await res.text();
   if (!res.ok) {
-    let message = `Weare returned ${res.status}`;
+    let message = `Dot returned ${res.status}`;
     try {
       message = JSON.parse(text).error ?? message;
     } catch {}
@@ -53,7 +53,7 @@ export async function askMemory(question: string): Promise<string> {
       return sources ? `${event.answer}\n\nSources:\n${sources}` : event.answer;
     }
   }
-  throw new Error('Weare did not finish the answer');
+  throw new Error('Dot did not finish the answer');
 }
 
 /** Unfinished tasks and upcoming events, soonest due first. */
@@ -208,7 +208,7 @@ export async function addTask(title: string, details?: string, dueAt?: string): 
 type ActionRow = { id: string; kind: string; title: string; said: string; draft: Record<string, unknown>; created_at: string };
 
 /**
- * Requests the user spoke to their band ("Hey Ezo, update the pricing on my website") and then
+ * Requests the user spoke to their band ("Hey Dot, update the pricing on my website") and then
  * approved on their phone. These are the agent's to do; nothing here is unapproved.
  */
 export async function approvedActions(): Promise<string> {

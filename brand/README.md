@@ -1,4 +1,4 @@
-# Weare AI — brand & UI guide
+# Dot AI — brand & UI guide
 
 Source: the 17 images in `references/`. This is the single source of truth for the app (`app/src/constants/weare.ts`) and the website (`site/style.css`).
 

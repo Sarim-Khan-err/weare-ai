@@ -204,12 +204,12 @@ Deno.serve(async (req) => {
       ? `The question is about ${range.label} (${fmt(range.from.toISOString())} to ${fmt(range.to.toISOString())}). Only use moments from then.\n`
       : '';
 
-    const convo = history.map((t) => `${t.role === 'user' ? 'User' : 'Ezo'}: ${t.content}`).join('\n');
+    const convo = history.map((t) => `${t.role === 'user' ? 'User' : 'Dot'}: ${t.content}`).join('\n');
 
     // 3. Answer strictly from the memories, streamed to the client as it is written.
     const chunks = generateStream({
       temperature: 0.3,
-      system: `You are Ezo, the user's personal memory. You only know what is in their captured moments below.
+      system: `You are Dot, the user's personal memory. You only know what is in their captured moments below.
 Rules:
 - Answer ONLY from the moments. If they don't contain the answer, say so briefly and suggest what to capture.
 - Be short and warm, like a friend with a perfect memory: 1-4 sentences, or a few bullet points for lists.

@@ -1,5 +1,5 @@
 /**
- * What Ezo should actually remember from a recording: the owner's own conversations, not the TV and
+ * What Dot should actually remember from a recording: the owner's own conversations, not the TV and
  * not strangers at the next table.
  *
  * - Lines the listener labelled "Media" (TV, radio, videos, songs, podcasts) are always dropped.

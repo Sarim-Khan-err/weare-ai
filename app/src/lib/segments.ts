@@ -88,7 +88,7 @@ export async function processSegment(id: string) {
     body: { segment_id: id, tz_offset_min: -new Date().getTimezoneOffset() },
   });
   if (error) throw error;
-  // "Hey Ezo, …" requests: tell the owner there's something to approve.
+  // "Hey Dot, …" requests: tell the owner there's something to approve.
   const proposed: unknown = data?.actions;
   if (Array.isArray(proposed) && proposed.length) {
     notifyActions(proposed.map(String)).catch(() => {});

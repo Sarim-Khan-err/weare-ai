@@ -16,7 +16,7 @@ export function planReminders(tasks: ReminderTask[], now: Date): Reminder[] {
     .filter(({ at }) => Number.isFinite(at) && at > t0 && at - t0 <= HORIZON_MS)
     .sort((a, b) => a.at - b.at)
     .slice(0, MAX)
-    .map(({ t, at }) => ({ id: reminderId(t.id), taskId: t.id, at, title: t.title, body: 'Reminder from Ezo' }));
+    .map(({ t, at }) => ({ id: reminderId(t.id), taskId: t.id, at, title: t.title, body: 'Reminder from Dot' }));
 }
 
 /** Only touches reminders this module made (ids starting "task-"). */

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Weare AI MCP server: gives coding agents (Claude Code, Codex, ...) read-only access
-// to your Weare memories over stdio, plus three small task actions (add, done, reschedule) that
+// Dot AI MCP server: gives coding agents (Claude Code, Codex, ...) read-only access
+// to your Dot memories over stdio, plus three small task actions (add, done, reschedule) that
 // agents ask the user to approve before running.
 //
 //   node src/index.ts login    sign in once (opens your browser)
@@ -18,7 +18,7 @@ import { login } from './login.ts';
 import { addTask, approvedActions, askMemory, finishAction, completeTask, getDay, openTasks, people, rescheduleTask, searchMoments } from './memory.ts';
 import { supabase } from './supabase.ts';
 
-const NOT_SIGNED_IN = 'Not signed in to Weare. Open a terminal in the Weare AI `mcp` folder, run `npm run login`, then try again.';
+const NOT_SIGNED_IN = 'Not signed in to Dot. Open a terminal in the Dot AI `mcp` folder, run `npm run login`, then try again.';
 
 /** Wrap a tool so errors come back as readable tool errors instead of crashing the server. */
 function tool(run: () => Promise<string>) {
@@ -28,7 +28,7 @@ function tool(run: () => Promise<string>) {
       if (!data.session) return { content: [{ type: 'text' as const, text: NOT_SIGNED_IN }], isError: true };
       return { content: [{ type: 'text' as const, text: await run() }] };
     } catch (e) {
-      return { content: [{ type: 'text' as const, text: `Weare error: ${e instanceof Error ? e.message : String(e)}` }], isError: true };
+      return { content: [{ type: 'text' as const, text: `Dot error: ${e instanceof Error ? e.message : String(e)}` }], isError: true };
     }
   };
 }
@@ -40,10 +40,10 @@ async function serve() {
   server.registerTool(
     'ask_memory',
     {
-      title: 'Ask Weare',
+      title: 'Ask Dot',
       description:
         "Ask a question about the user's own day, conversations, people, ideas and plans. Answers come only from what " +
-        'Weare captured, with cited moments. Use for anything like "what did Ali say about the deck?" or "what did I decide yesterday?".',
+        'Dot captured, with cited moments. Use for anything like "what did Ali say about the deck?" or "what did I decide yesterday?".',
       inputSchema: { question: z.string().min(1).max(1000).describe('The question, in plain language') },
       annotations: readOnly,
     },
@@ -54,7 +54,7 @@ async function serve() {
     'open_tasks',
     {
       title: 'Open tasks',
-      description: "The user's unfinished tasks and upcoming events captured by Weare, soonest due first.",
+      description: "The user's unfinished tasks and upcoming events captured by Dot, soonest due first.",
       annotations: readOnly,
     },
     tool(() => openTasks()),
@@ -64,7 +64,7 @@ async function serve() {
     'get_day',
     {
       title: 'Get a day',
-      description: 'Everything Weare captured on one day: the day summary, then each moment with its tasks, ideas and people.',
+      description: 'Everything Dot captured on one day: the day summary, then each moment with its tasks, ideas and people.',
       inputSchema: { date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD; defaults to today') },
       annotations: readOnly,
     },
@@ -103,7 +103,7 @@ async function serve() {
     'add_task',
     {
       title: 'Add a task',
-      description: 'Add a task to the user’s Ezo (shows on their phone’s Today screen, with a reminder if it has a due time). Only do this when the user asked.',
+      description: 'Add a task to the user’s Dot (shows on their phone’s Today screen, with a reminder if it has a due time). Only do this when the user asked.',
       inputSchema: {
         title: z.string().min(1).max(120).describe('The task, short, e.g. "Send Ahmed the pitch deck"'),
         details: z.string().max(300).optional().describe('Optional extra detail'),
@@ -130,7 +130,7 @@ async function serve() {
     {
       title: 'Requests the user approved',
       description:
-        'Things the user asked Ezo to do out loud ("Hey Ezo, update the pricing page") and approved on their phone, oldest first, with ids. Work on these when the user asks you to check Ezo, then report each with finish_action.',
+        'Things the user asked Dot to do out loud ("Hey Dot, update the pricing page") and approved on their phone, oldest first, with ids. Work on these when the user asks you to check Dot, then report each with finish_action.',
       inputSchema: {},
       annotations: readOnly,
     },
@@ -164,16 +164,16 @@ async function serve() {
   );
 
   await server.connect(new StdioServerTransport());
-  console.error('Weare MCP server running (stdio).');
+  console.error('Dot MCP server running (stdio).');
 }
 
 const command = process.argv[2];
 try {
   if (command === 'login') {
-    console.error(`Signed in as ${await login()}. Your agents can now use Weare.`);
+    console.error(`Signed in as ${await login()}. Your agents can now use Dot.`);
   } else if (command === 'logout') {
     await supabase.auth.signOut({ scope: 'local' });
-    console.error('Signed out of Weare on this computer.');
+    console.error('Signed out of Dot on this computer.');
   } else if (command === 'whoami') {
     const { data } = await supabase.auth.getUser();
     console.error(data.user ? `Signed in as ${data.user.email}` : 'Not signed in.');

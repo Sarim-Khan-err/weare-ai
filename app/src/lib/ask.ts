@@ -30,7 +30,7 @@ type StreamEvent =
   | { type: 'error'; message: string };
 
 /**
- * Ask Weare a question about your own memories, streaming the answer as it is written.
+ * Ask Dot a question about your own memories, streaming the answer as it is written.
  * `onText` gets the answer-so-far after each chunk. The server saves both turns:
  * pass `chatId` to continue a chat, or null to start a new one (its id is returned).
  *

@@ -1,4 +1,4 @@
--- Proposed actions: "Hey Ezo, email the founders I met today" becomes a draft the owner approves on the phone.
+-- Proposed actions: "Hey Dot, email the founders I met today" becomes a draft the owner approves on the phone.
 -- Nothing runs until status = 'approved'. Email and calendar run on the phone; 'computer' and 'other'
 -- are picked up by the owner's agents (Claude Code, Codex) through the MCP server.
 create table if not exists public.actions (

@@ -71,7 +71,7 @@ export default function Capture() {
     <GlassScreen light="center">
     <SafeAreaView style={[s.root, { paddingTop: webTopSpace }]} edges={['top']}>
       <View style={s.header}>
-        <Text style={s.brand}>ezo</Text>
+        <Text style={s.brand}>dot</Text>
         <Pressable onPress={() => router.navigate('/settings')} accessibilityLabel={`Listening mode: ${info.title}. Change`}>
           <Glass radius={999} style={s.modePill}>
             <View style={[s.modeDot, live && s.modeDotLive]} />

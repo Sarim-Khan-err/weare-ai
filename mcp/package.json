@@ -1,7 +1,7 @@
 {
   "name": "weare-mcp",
   "version": "0.1.0",
-  "description": "Weare AI MCP server: read-only access to your memories for coding agents",
+  "description": "Dot AI MCP server: read-only access to your memories for coding agents",
   "main": "src/index.ts",
   "scripts": {
     "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/index.ts",

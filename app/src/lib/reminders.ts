@@ -65,7 +65,7 @@ async function run() {
   }
 }
 
-/** A request to Ezo is waiting for approval: show it now, tapping opens Today where the Approve card is. */
+/** A request to Dot is waiting for approval: show it now, tapping opens Today where the Approve card is. */
 export async function notifyActions(titles: string[]): Promise<void> {
   if (Platform.OS === 'web' || !titles.length) return;
   if (!(await ready())) return;

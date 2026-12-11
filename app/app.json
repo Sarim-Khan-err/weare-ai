@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Ezo AI",
+    "name": "Dot AI",
     "slug": "weare-ai",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -41,7 +41,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Weare listens so it can remember your day.",
+          "microphonePermission": "Dot listens so it can remember your day.",
           "enableBackgroundRecording": true
         }
       ],

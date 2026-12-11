@@ -1,4 +1,4 @@
-"""Ezo band pod enclosures: three designs, each a top shell + bottom lid with strap loops.
+"""Dot band pod enclosures: three designs, each a top shell + bottom lid with strap loops.
 
 Run:  python make_pods.py   -> writes out/<design>_{shell,lid}.stl, out/<design>.glb, out/<design>.png
 Units are millimetres. Sized for: Seeed XIAO ESP32-S3 (21 x 17.5 mm), 2x INMP441 mics,
@@ -182,6 +182,6 @@ if __name__ == "__main__":
         ts, tl = to_trimesh(shell, SHELL_C + (255,)), to_trimesh(lid, LID_C + (255,))
         ts.export(os.path.join(OUT, f"{name}_shell.stl")); tl.export(os.path.join(OUT, f"{name}_lid.stl"))
         trimesh.Scene([ts, tl]).export(os.path.join(OUT, f"{name}.glb"))
-        render([(ts, SHELL_C), (tl, LID_C)], os.path.join(OUT, f"{name}.png"), f"Ezo pod · {name} · {L}×{W}×{H:g} mm")
+        render([(ts, SHELL_C), (tl, LID_C)], os.path.join(OUT, f"{name}.png"), f"Dot pod · {name} · {L}×{W}×{H:g} mm")
         print(name, "shell watertight:", ts.is_watertight, "lid watertight:", tl.is_watertight,
               "volume cm3:", round((ts.volume + tl.volume) / 1000, 2))

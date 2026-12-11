@@ -3,7 +3,7 @@ import type { ProposedAction } from '@/lib/action-steps';
 
 export * from '@/lib/action-steps';
 
-/** Requests Ezo heard ("Hey Ezo, …") that wait for the owner's tap, newest first. */
+/** Requests Dot heard ("Hey Dot, …") that wait for the owner's tap, newest first. */
 export async function loadProposed(): Promise<ProposedAction[]> {
   const { data, error } = await supabase
     .from('actions')

@@ -1,7 +1,7 @@
 import { Platform, type ViewStyle } from 'react-native';
 
 /**
- * Weare AI palette — warm whites lit by fire. Source of truth: brand/README.md.
+ * Dot AI palette — warm whites lit by fire. Source of truth: brand/README.md.
  * Names are roles, not colours, so screens stay readable: bg, surface, line, text, muted, accent.
  */
 export const W = {

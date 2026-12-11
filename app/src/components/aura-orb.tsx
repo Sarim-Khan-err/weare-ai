@@ -24,7 +24,7 @@ function Blob({ id: rawId, uid, cx, cy, r, color, opacity = 1 }: { id: string; u
 }
 
 /**
- * The Weare aura: a frosted-glass sphere holding slow, fluid fire (ember, amber, char, glow).
+ * The Dot aura: a frosted-glass sphere holding slow, fluid fire (ember, amber, char, glow).
  * The fire drifts all the time; `active` makes it move faster, breathe and glow brighter.
  */
 export function AuraOrb({ size = 200, active = false, style }: { size?: number; active?: boolean; style?: ViewStyle }) {
