@@ -193,7 +193,7 @@ export async function* generateStream(opts: GenerateOptions): AsyncGenerator<str
           generationConfig: { temperature: opts.temperature ?? 0.2 },
         }),
       },
-      5000,
+      15000, // 3.6-flash thinks before its first token
     );
     if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
   } catch (e) {
@@ -261,7 +261,7 @@ async function generateGemini({ prompt, system, schema, temperature = 0.2 }: Gen
         },
       }),
     },
-    8000, // non-streamed calls (extraction) return the whole answer, so allow longer
+    25000, // non-streamed calls (extraction) return the whole answer, so allow longer
   );
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
   const body = await res.json();

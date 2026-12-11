@@ -35,3 +35,14 @@ describe('stripCitations', () => {
     assert.equal(stripCitations('Shahzad [M1] and Othman 【M2】.'), 'Shahzad and Othman.');
   });
 });
+
+it('bold and bullets from Markdown answers', () => {
+  const parts = splitCitations('* **Sarah:** pitch deck [M19]');
+  assert.deepEqual(parts, [
+    { kind: 'text', text: '• ' },
+    { kind: 'bold', text: 'Sarah:' },
+    { kind: 'text', text: ' pitch deck ' },
+    { kind: 'cite', ref: 'M19' },
+  ]);
+  assert.equal(stripCitations('* **Sarah:** deck [M19]'), '• Sarah: deck');
+});

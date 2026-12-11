@@ -280,7 +280,7 @@ function Answer({ turn }: { turn: ChatTurn }) {
         <View style={s.sources}>
           {turn.sources.map((src) => (
             <View key={src.ref} style={s.source}>
-              <Text style={s.sourceRef}>{src.ref}</Text>
+              <Text style={s.sourceRef} numberOfLines={1}>{src.ref}</Text>
               <Text style={s.sourceText} numberOfLines={2}>
                 <Text style={s.sourceTime}>
                   {new Date(src.happened_at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
@@ -382,7 +382,9 @@ function MicGlyph() {
 /** Show citations as small accent markers inside the answer. */
 function renderCitations(text: string) {
   return splitCitations(text).map((part, i) =>
-    part.kind === 'cite' ? <Text key={i} style={s.cite}>{` ${part.ref}`}</Text> : part.text,
+    part.kind === 'cite' ? <Text key={i} style={s.cite}>{` ${part.ref}`}</Text>
+    : part.kind === 'bold' ? <Text key={i} style={s.bold}>{part.text}</Text>
+    : part.text,
   );
 }
 
@@ -415,11 +417,12 @@ const s = StyleSheet.create({
   userText: { color: W.text, fontSize: 15, lineHeight: 22 },
   answer: { marginBottom: 24, gap: 12 },
   answerText: { color: W.text, fontSize: 17, lineHeight: 26, fontWeight: '300' },
+  bold: { fontWeight: '500' },
   cite: { color: W.accent, fontFamily: W.mono, fontSize: 11 },
   caret: { color: W.accent },
   sources: { gap: 8, borderLeftWidth: 2, borderLeftColor: W.glow, paddingLeft: 12 },
   source: { flexDirection: 'row', gap: 10 },
-  sourceRef: { color: W.accent, fontFamily: W.mono, fontSize: 11, width: 22, paddingTop: 2 },
+  sourceRef: { color: W.accent, fontFamily: W.mono, fontSize: 11, width: 34, paddingTop: 2 },
   sourceText: { flex: 1, color: W.muted, fontSize: 13, lineHeight: 19 },
   sourceTime: { color: W.muted, fontFamily: W.mono, fontSize: 11 },
   actions: { flexDirection: 'row', gap: 4 },
