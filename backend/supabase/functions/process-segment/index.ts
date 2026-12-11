@@ -17,7 +17,7 @@ import { cors, embed, generate, json, listen, scriptOf, transcribe, voiceSample,
 type Extracted = {
   summary: string;
   side: { id: number; summary: string }[];
-  items: { kind: 'task' | 'idea' | 'person' | 'topic' | 'event'; title: string; details?: string; due_at?: string | null; said?: string }[];
+  items: { kind: 'task' | 'idea' | 'person' | 'topic' | 'event' | 'decision'; title: string; details?: string; due_at?: string | null; said?: string; owed?: 'me' | 'them' | null; who?: string | null }[];
 };
 
 Deno.serve(async (req) => {
@@ -142,6 +142,8 @@ Deno.serve(async (req) => {
           title: item.title,
           details: item.details ?? null,
           due_at: item.due_at ?? null,
+          owed: item.kind === 'task' && (item.owed === 'me' || item.owed === 'them') ? item.owed : null,
+          who: item.kind === 'task' && item.who?.trim() ? item.who.trim() : null,
           embedding: itemEmbeddings[idx] ?? null,
         })),
       );
@@ -194,8 +196,13 @@ Return:
   specific, no filler. Name who said what when known ("The teacher explained recursion; the quiz is on Friday.").
   Never mix side talk into this summary.
 - side: for each side conversation, {id, summary} with one sentence (max 20 words) of what was said and by whom.
-- items: only what is worth remembering later, from any conversation. Usually 2-5, never more than 6.
+- items: only what is worth remembering later, from any conversation. Usually 2-6, never more than 8.
   task: something someone promised or needs to do. Title starts with a verb ("Send Ali the deck").
+        owed: "me" if the owner promised it or was asked to do it; "them" if someone else promised it to the
+        owner ("Sara will send the contract" → title "Send the contract", owed "them", who "Sara").
+        who: the other person involved, by name or role, or null.
+  decision: something the people talking agreed or settled ("Launch moves to March"). Only clear decisions,
+            not opinions. Title is the decision, under 10 words.
   event: a meeting, deadline, exam or plan with a time.
   idea: a new idea or suggestion. Title is the idea itself, under 8 words.
   person: each NAMED person ONCE (Shahzad/Shehzad = one). title = their name or role ("Teacher"); never
@@ -217,7 +224,7 @@ Transcript:
 }
 
 const EXTRACT_SHAPE =
-  'Reply with JSON only, shaped exactly as {"summary": string, "side": [{"id": number, "summary": string}], "items": [{"kind": "task"|"idea"|"person"|"topic"|"event", "title": string, "details": string, "due_at": string|null, "said": string}]}.';
+  'Reply with JSON only, shaped exactly as {"summary": string, "side": [{"id": number, "summary": string}], "items": [{"kind": "task"|"idea"|"person"|"topic"|"event"|"decision", "title": string, "details": string, "due_at": string|null, "said": string, "owed": "me"|"them"|null, "who": string|null}]}.';
 
 const EXTRACT_SCHEMA = {
   type: 'OBJECT',
@@ -232,7 +239,9 @@ const EXTRACT_SCHEMA = {
       items: {
         type: 'OBJECT',
         properties: {
-          kind: { type: 'STRING', enum: ['task', 'idea', 'person', 'topic', 'event'] },
+          kind: { type: 'STRING', enum: ['task', 'idea', 'person', 'topic', 'event', 'decision'] },
+          owed: { type: 'STRING', enum: ['me', 'them'], nullable: true },
+          who: { type: 'STRING', nullable: true },
           title: { type: 'STRING' },
           details: { type: 'STRING' },
           due_at: { type: 'STRING', nullable: true },
@@ -245,7 +254,7 @@ const EXTRACT_SCHEMA = {
   required: ['summary', 'items'],
 };
 
-const KINDS = new Set(['task', 'idea', 'person', 'topic', 'event']);
+const KINDS = new Set(['task', 'idea', 'person', 'topic', 'event', 'decision']);
 
 function normalize(parsed: Partial<Extracted>): Extracted {
   const clean = (Array.isArray(parsed.items) ? parsed.items : [])

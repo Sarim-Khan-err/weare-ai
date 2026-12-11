@@ -17,6 +17,7 @@ import { processSegment } from '@/lib/segments';
 import { syncReminders } from '@/lib/reminders';
 import { addToCalendar } from '@/lib/add-to-calendar';
 import { momentText } from '@/lib/share-text';
+import { isEmpty, looseEnds } from '@/lib/loose-ends';
 import {
   dayKey,
   deleteMoment,
@@ -174,6 +175,8 @@ export default function Today() {
             stillProcessing={pending}
           />
 
+          <LooseEndsCard memories={memories} onToggle={toggle} />
+
           {isToday && <Upcoming tasks={upcoming} onToggle={toggle} />}
 
           {!error && segments.length === 0 && (
@@ -205,6 +208,40 @@ export default function Today() {
       </SideDrawer>
     </SafeAreaView>
     </GlassScreen>
+  );
+}
+
+/**
+ * The day's loose ends: what you promised, what you're waiting on from others, and what was decided.
+ * Everything else stays in the moments below and in Ask.
+ */
+function LooseEndsCard({ memories, onToggle }: { memories: Memory[]; onToggle: (id: string, done: boolean) => void }) {
+  const l = looseEnds(memories);
+  if (isEmpty(l)) return null;
+  const row = (m: Memory, label: string, checkable: boolean) => (
+    <Pressable
+      key={m.id}
+      disabled={!checkable}
+      onPress={() => onToggle(m.id, !m.done)}
+      accessibilityRole={checkable ? 'checkbox' : 'text'}
+      accessibilityState={checkable ? { checked: m.done } : undefined}
+      hitSlop={6}
+      style={s.line}>
+      {checkable ? <View style={s.checkbox} /> : <Text style={s.due}>•</Text>}
+      <Text style={s.lineText}>{label}</Text>
+      {m.due_at && <Text style={s.due}>{dueLabel(new Date(m.due_at)).text}</Text>}
+    </Pressable>
+  );
+  return (
+    <Glass strong radius={24} style={s.card}>
+      <Text style={s.upcomingTitle}>LOOSE ENDS</Text>
+      {l.mine.length > 0 && <Text style={s.looseHead}>You promised</Text>}
+      {l.mine.map((m) => row(m, m.who ? `${m.title} (${m.who})` : m.title, true))}
+      {l.theirs.length > 0 && <Text style={s.looseHead}>Waiting on</Text>}
+      {l.theirs.map((m) => row(m, `${m.who ?? 'Someone'}: ${m.title}`, true))}
+      {l.decided.length > 0 && <Text style={s.looseHead}>Decided</Text>}
+      {l.decided.map((m) => row(m, m.title, false))}
+    </Glass>
   );
 }
 
@@ -490,6 +527,7 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   checkboxOn: { backgroundColor: W.accent, borderColor: W.accent },
+  looseHead: { color: W.text, fontSize: 13, fontWeight: '600', marginTop: 2 },
   upcomingTitle: { color: W.muted, fontFamily: W.mono, fontSize: 10, letterSpacing: 2 },
   overdue: { color: W.danger },
   check: { color: W.onAccent, fontSize: 12, fontWeight: '700', lineHeight: 14 },

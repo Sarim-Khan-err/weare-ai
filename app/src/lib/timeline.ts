@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 
 export { dayKey };
 
-export type MemoryKind = 'task' | 'idea' | 'person' | 'topic' | 'event';
+export type MemoryKind = 'task' | 'idea' | 'person' | 'topic' | 'event' | 'decision';
 
 export type Memory = {
   id: string;
@@ -13,6 +13,9 @@ export type Memory = {
   details: string | null;
   due_at: string | null;
   done: boolean;
+  /** Tasks only: 'me' = the owner owes it, 'them' = someone owes the owner. */
+  owed?: 'me' | 'them' | null;
+  who?: string | null;
 };
 
 export type DaySegment = {
@@ -41,7 +44,7 @@ export async function loadDay(day: Date): Promise<DaySegment[]> {
 
   const { data, error } = await supabase
     .from('segments')
-    .select('id, started_at, status, summary, transcript, speaker_labels, scene, threads, memories(id, kind, title, details, due_at, done)')
+    .select('id, started_at, status, summary, transcript, speaker_labels, scene, threads, memories(id, kind, title, details, due_at, done, owed, who)')
     .gte('started_at', start.toISOString())
     .lt('started_at', end.toISOString())
     .order('started_at', { ascending: false });
