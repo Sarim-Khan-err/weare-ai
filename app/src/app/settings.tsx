@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FireGlow } from '@/components/fire-glow';
 import { Glass, GlassScreen } from '@/components/glass';
+import { ConnectionsCard } from '@/components/connections-card';
 import { DataCard } from '@/components/data-card';
 import { VoiceCard } from '@/components/voice-card';
 import { tabBarSpace, W, webTopSpace } from '@/constants/weare';
@@ -97,6 +98,9 @@ export default function Settings() {
           </View>
 
           <DataCard />
+
+          <Text style={s.section}>CONNECTED</Text>
+          <ConnectionsCard />
 
           <Text style={s.section}>YOUR VOICE</Text>
           <VoiceCard />

@@ -78,3 +78,16 @@ Deno.test('wake word with the comma Whisper adds: "Hey, Dot,"', () => {
   assertEquals(findAsks('Talk soon. Hey, Dot, send a follow-up email to Sarah thanking her for the meeting.'),
     ['send a follow-up email to Sarah thanking her for the meeting']);
 });
+
+Deno.test('typed requests to act, not questions', async () => {
+  const { wantsAction } = await import('./commands.ts');
+  for (const t of ['email Sara the deck', 'Hey Dot, set a meeting with Ali Friday 3pm', 'please send Omar the contract',
+    'can you email Hamza about the launch?', 'remind me to call mum at 6', 'on my laptop, update the pricing page',
+    'add the dentist on Friday to my calendar']) {
+    if (!wantsAction(t)) throw new Error(`should act: ${t}`);
+  }
+  for (const t of ['what did Sara say?', 'who did I talk to today', 'did I email Sara?', 'when is my meeting with Ali?',
+    'summarize my week']) {
+    if (wantsAction(t)) throw new Error(`should not act: ${t}`);
+  }
+});

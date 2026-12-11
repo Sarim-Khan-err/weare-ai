@@ -7,7 +7,7 @@ import { AndroidImportance } from 'expo-notifications';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
 
-import { diffReminders, planReminders, type ReminderTask } from './reminder-plan';
+import { BRIEF_ID, diffReminders, planBrief, planReminders, type BriefTask, type ReminderTask } from './reminder-plan';
 import { supabase } from './supabase';
 
 const CHANNEL = 'reminders';
@@ -56,6 +56,7 @@ async function run() {
   const have = scheduled.map((n) => ({ id: n.identifier, at: Number(n.content.data?.at ?? 0) }));
   const { cancel, add } = diffReminders(want, have);
   for (const id of cancel) await Notifications.cancelScheduledNotificationAsync(id);
+  await scheduleBrief(scheduled);
   for (const r of add) {
     await Notifications.scheduleNotificationAsync({
       identifier: r.id,
@@ -63,6 +64,24 @@ async function run() {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
     });
   }
+}
+
+/** Tomorrow-morning brief (8:00): today's tasks, overdue count, what others owe you. Replaced on every sync. */
+async function scheduleBrief(scheduled: Notifications.NotificationRequest[]) {
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const { data } = await supabase.from('memories').select('title, due_at, owed, who')
+    .eq('kind', 'task').eq('done', false).gte('created_at', since).limit(200);
+  const brief = planBrief((data ?? []) as BriefTask[], new Date());
+  const old = scheduled.find((n) => n.identifier === BRIEF_ID);
+  if (old && (!brief || old.content.body !== brief.body || Number(old.content.data?.at) !== brief.at)) {
+    await Notifications.cancelScheduledNotificationAsync(BRIEF_ID);
+  } else if (old) return;
+  if (!brief) return;
+  await Notifications.scheduleNotificationAsync({
+    identifier: BRIEF_ID,
+    content: { title: brief.title, body: brief.body, data: { at: brief.at, screen: 'today' } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: brief.at, channelId: CHANNEL },
+  });
 }
 
 /** A request to Dot is waiting for approval: show it now, tapping opens Today where the Approve card is. */

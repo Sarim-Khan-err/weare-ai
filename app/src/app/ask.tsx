@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { confirmDestructive } from '@/lib/confirm';
 import { DrawerLabel, DrawerRow, drawerStyles, MenuGlyph, SideDrawer } from '@/components/side-drawer';
 import { AuraOrb } from '@/components/aura-orb';
+import { ActionsCard } from '@/components/actions-card';
 import { Glass, GlassScreen } from '@/components/glass';
 import { emberGlow, softShadow, tabBarSpace, W, webTopSpace } from '@/constants/weare';
 import {
@@ -32,7 +33,9 @@ import { splitCitations, stripCitations } from '@/lib/citations';
 import { useElapsed } from '@/lib/use-elapsed';
 import { useRecorder } from '@/lib/use-recorder';
 
-const SUGGESTIONS = ['What happened today?', 'What do I need to do?', 'Who did I talk to?'];
+const SUGGESTIONS = ['What did I promise?', 'What do I need to do?', 'Who did I talk to?', 'Email someone…'];
+/** Chips that start a request instead of asking: they fill the box so the owner finishes the sentence. */
+const STARTERS: Record<string, string> = { 'Email someone…': 'Email ' };
 
 /**
  * Ask: a chat with your own memory, laid out the way chat apps like Claude work —
@@ -91,6 +94,7 @@ export default function Ask() {
     }
   };
   const newChat = () => {
+    setDrafts([]);
     setChatId(null);
     setChatTitle(null);
     setTurns([]);
@@ -115,6 +119,8 @@ export default function Ask() {
       if (chat.id === chatId) newChat();
     });
 
+  const [drafts, setDrafts] = useState<string[]>([]); // ids Ask drafted in this chat
+
   // ---- Send.
   async function send(text: string) {
     const question = text.trim();
@@ -125,12 +131,13 @@ export default function Ask() {
     setInput('');
     setBusy(true);
     try {
-      const { answer, sources, chatId: savedId } = await askMemory(question, chatId, (soFar) =>
+      const { answer, sources, chatId: savedId, drafted } = await askMemory(question, chatId, (soFar) =>
         setAnswer({ role: 'assistant', content: soFar, streaming: true }),
       );
       if (!chatId) setChatTitle(question.length > 60 ? `${question.slice(0, 57).trimEnd()}…` : question);
       setChatId(savedId);
       setAnswer({ role: 'assistant', content: answer, sources });
+      if (drafted.length) setDrafts((all) => [...all, ...drafted]); // show the approve card under the reply
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Something went wrong.';
       setAnswer({ role: 'assistant', content: `I couldn’t answer that right now. ${msg}` });
@@ -163,7 +170,10 @@ export default function Ask() {
             <Text style={s.greeting}>What would you like to remember?</Text>
             <View style={s.chips}>
               {SUGGESTIONS.map((q) => (
-                <Pressable key={q} onPress={() => send(q)} style={({ pressed }) => [s.chipWrap, pressed && s.pressed]}>
+                <Pressable
+                  key={q}
+                  onPress={() => (STARTERS[q] ? (setInput(STARTERS[q]), inputRef.current?.focus()) : send(q))}
+                  style={({ pressed }) => [s.chipWrap, pressed && s.pressed]}>
                   <Glass radius={999} style={s.chip}><Text style={s.chipText}>{q}</Text></Glass>
                 </Pressable>
               ))}
@@ -189,6 +199,7 @@ export default function Ask() {
                   <Answer key={i} turn={t} />
                 ),
               )}
+              {drafts.length > 0 && <ActionsCard key={drafts.join()} only={drafts} />}
             </View>
           </ScrollView>
         )}
@@ -220,6 +231,7 @@ export default function Ask() {
                 }}
                 placeholder={empty ? 'Ask about your day…' : 'Reply…'}
                 placeholderTextColor={W.muted}
+                underlineColorAndroid="transparent"
                 style={[s.input, noOutline]}
                 editable={!busy}
               />
@@ -439,7 +451,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 18, paddingTop: 14, paddingBottom: 10, gap: 6,
   },
   composerLive: { borderColor: W.glow },
-  input: { color: W.text, fontSize: 16, minHeight: 24, maxHeight: 160, paddingVertical: 2 },
+  input: { color: W.text, fontSize: 16, minHeight: 24, maxHeight: 160, paddingVertical: 2, backgroundColor: 'transparent' },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mic: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   micLive: { backgroundColor: W.flame },

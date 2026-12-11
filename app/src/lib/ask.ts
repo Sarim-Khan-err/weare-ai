@@ -26,7 +26,7 @@ export type ChatSummary = { id: string; title: string; updated_at: string };
 
 type StreamEvent =
   | { type: 'delta'; text: string }
-  | { type: 'done'; answer: string; sources: Source[]; chat_id: string }
+  | { type: 'done'; answer: string; sources: Source[]; chat_id: string; actions?: { id: string }[] }
   | { type: 'error'; message: string };
 
 /**
@@ -40,7 +40,7 @@ export async function askMemory(
   question: string,
   chatId: string | null,
   onText: (answerSoFar: string) => void,
-): Promise<{ answer: string; sources: Source[]; chatId: string }> {
+): Promise<{ answer: string; sources: Source[]; chatId: string; drafted: string[] }> {
   const { data: auth } = await supabase.auth.getSession();
   const token = auth.session?.access_token;
   if (!token) throw new Error('Please sign in again.');
@@ -76,7 +76,7 @@ export async function askMemory(
     } else if (event.type === 'error') {
       throw new Error(event.message);
     } else if (event.type === 'done') {
-      return { answer: event.answer, sources: event.sources ?? [], chatId: event.chat_id };
+      return { answer: event.answer, sources: event.sources ?? [], chatId: event.chat_id, drafted: (event.actions ?? []).map((a) => a.id) };
     }
     return null;
   };

@@ -7,7 +7,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { cors, embed, generateStream, json } from '../_shared/ai.ts';
+import { isReminder, wantsAction } from '../_shared/commands.ts';
 import { searchWords } from '../_shared/keywords.ts';
+import { draftActions } from '../_shared/pipeline.ts';
 import { timeRange, tzOffset, type Range } from '../_shared/timerange.ts';
 
 // Streamed reply: one JSON object per line.
@@ -162,6 +164,40 @@ Deno.serve(async (req) => {
       await db.from('chats').update({ updated_at: new Date().toISOString() }).eq('id', chatId);
       return chatId!;
     };
+
+    // Typed requests ("email Sara the deck", "remind me to call mum at 6") become the same approve
+    // cards as spoken "Hey Dot" ones. Nothing is sent from here.
+    if (wantsAction(question)) {
+      const { data: people } = await db.from('memories').select('title, details').eq('kind', 'person')
+        .gte('created_at', new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(40);
+      const offset = tzOffset(timezone);
+      const convo = history.map((t) => `${t.role === 'user' ? 'User' : 'Dot'}: ${t.content}`).join('\n');
+      const drafts = await draftActions(people ?? [], [question], `${convo}\nUser: ${question}`, new Date().toISOString(), offset);
+      const made: { id: string; kind: string; title: string }[] = [];
+      const lines: string[] = [];
+      for (const d of drafts) {
+        const when = typeof d.draft.when === 'string' ? d.draft.when : null;
+        if (d.kind === 'task' || isReminder(question)) {
+          const { error } = await db.from('memories').insert({
+            user_id: userId, kind: 'task', title: d.title.replace(/^remind (me )?to /i, ''), due_at: when, owed: 'me',
+            details: `You typed: “${question}”`,
+          });
+          if (error) throw new Error(error.message);
+          lines.push(when ? `Added “${d.title}” for ${new Date(when).toLocaleString('en-GB', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}. I'll remind you then.` : `Added “${d.title}” to your tasks.`);
+          continue;
+        }
+        const { data: row, error } = await db.from('actions')
+          .insert({ user_id: userId, kind: d.kind, title: d.title, said: question, draft: d.draft }).select('id').single();
+        if (error) throw new Error(error.message);
+        made.push({ id: row.id, kind: d.kind, title: d.title });
+        lines.push(`Drafted: **${d.title}**. Check it and tap ${d.kind === 'email' ? 'Send' : d.kind === 'calendar' ? 'Add' : 'Approve'} below.`);
+      }
+      const answer = lines.join('\n') || "I couldn't tell what to do there. Try “email Sara the deck” or “set a meeting with Ali Friday 3pm”.";
+      return ndjsonOnce([
+        { type: 'delta', text: answer },
+        { type: 'done', answer, sources: [], actions: made, chat_id: await save(answer, []) },
+      ]);
+    }
 
     if (!ids.size && !days.length) {
       const answer = "I don't have any memories yet. Capture a moment first, then ask me about it.";

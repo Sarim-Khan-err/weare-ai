@@ -263,7 +263,8 @@ For each request return:
 - title: one short line for the approval card ("Email Sara and Omar a follow-up").
 - said: the request, copied from the list above.
 - to: names (and emails if they were said) of who it goes to, or [].
-- subject, body: for email/message, a short, warm, specific draft in the owner's voice, using what was said.
+- subject, body: for email/message, ALWAYS filled: a short, warm, specific draft in the owner's voice, using
+  what was said. A note to self ("email me a reminder to …") is a short, clear reminder of that thing.
   Never invent facts, prices or promises. Sign off with no name.
 - when: for calendar items, the start as ISO 8601 with the owner's UTC offset (${offsetLabel(tzOffsetMin)}),
   e.g. "2026-12-11T15:00:00${offsetLabel(tzOffsetMin)}", if a day or time was said, else null. A day with no time: 10:00.
@@ -294,6 +295,24 @@ Skip a request only if it is not something to do. Never invent recipients who we
     },
   });
   const parsed = JSON.parse(text) as { actions?: Record<string, unknown>[] };
+  // Some models leave the message empty; write it separately rather than show a blank draft.
+  for (const a of parsed.actions ?? []) {
+    if ((a.kind === 'email' || a.kind === 'message') && !String(a.body ?? '').trim()) {
+      try {
+        a.body = (await generate({
+          prompt: `Write the ${a.kind} for this request, in the owner's voice, 1-4 short sentences. If it is to themself, no greeting. No sign-off name, no placeholders.
+Request: "${a.said ?? asks[0]}"
+Title: ${a.title}
+Context: ${transcript.slice(-1500)}
+Reply with the message text only.`,
+          temperature: 0.4,
+        })).trim();
+      } catch (e) {
+        console.warn('body fallback failed', e instanceof Error ? e.message : e);
+      }
+    }
+    if (a.kind === 'email' && !String(a.subject ?? '').trim()) a.subject = String(a.title ?? '');
+  }
   return (parsed.actions ?? [])
     .filter((a) => ACTION_KINDS.has(String(a.kind)) && typeof a.title === 'string' && a.title.trim())
     .slice(0, 5)

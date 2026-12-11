@@ -23,7 +23,7 @@ type Note = { text: string; tone: 'ok' | 'ask' };
  * otherwise the phone's own mail or calendar screen opens, filled in. Laptop work goes to their agents.
  * Nothing leaves without the owner's tap.
  */
-export function ActionsCard() {
+export function ActionsCard({ only }: { only?: string[] } = {}) {
   const [actions, setActions] = useState<ProposedAction[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [to, setTo] = useState<Record<string, string>>({}); // editable To / With line
@@ -36,13 +36,14 @@ export function ActionsCard() {
   useFocusEffect(
     useCallback(() => {
       Promise.all([loadProposed(), loadContacts().catch(() => ({}))])
-        .then(([list, contacts]) => {
+        .then(([all, contacts]) => {
+          const list = only ? all.filter((a) => only.includes(a.id)) : all;
           setActions(list);
           setTo(Object.fromEntries(list.map((a) => [a.id, recipientLine(a, contacts, a.kind === 'email' ? ownEmail : null)])));
           setBody(Object.fromEntries(list.map((a) => [a.id, a.draft?.body ?? ''])));
         })
         .catch(() => setActions([]));
-    }, [ownEmail]),
+    }, [ownEmail, only]),
   );
 
   // Laptop work finishes on its own: check back while anything is running.

@@ -85,3 +85,19 @@ export function findAsks(transcript: string): string[] {
   }
   return out.slice(0, 5);
 }
+
+/**
+ * A typed message in Ask that asks Dot to do something ("email Sara the deck", "set a meeting with Ali
+ * Friday 3pm", "remind me to call mum at 6") rather than ask about memories. Questions never count.
+ */
+export function wantsAction(text: string): boolean {
+  const t = text.trim().replace(/^(hey|hi|ok)?[,!]?\s*dot[,!:]?\s*/i, '').replace(/^(please|pls|can you|could you)\s+/i, '');
+  if (/\?\s*$/.test(t) && !/^(can|could|would) you\b/i.test(text.trim())) return false;
+  return /^(email|e-mail|mail|send|message|text|whatsapp|reply|draft|write to|schedule|set (up )?(a )?(meeting|call|reminder)|book|invite|add .*\b(calendar|meeting|event)\b|put .*\bcalendar\b|remind me|on my laptop|open|find (me )?(a |the )?(flight|hotel|restaurant))\b/i
+    .test(t);
+}
+
+/** "Remind me to call mum at 6": a task for the owner, not something to send. */
+export function isReminder(text: string): boolean {
+  return /\bremind me\b/i.test(text);
+}

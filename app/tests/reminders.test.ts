@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { diffReminders, planReminders, reminderId } from '../src/lib/reminder-plan.ts';
+import { diffReminders, planBrief, planReminders, reminderId } from '../src/lib/reminder-plan.ts';
 
 const now = new Date('2026-12-08T14:00:00Z');
 const task = (id: string, due: string | null, done = false) => ({ id, title: `Task ${id}`, due_at: due, done });
@@ -36,4 +36,19 @@ test('diff cancels stale or moved reminders and adds new ones, leaving others al
   const { cancel, add } = diffReminders(want, have);
   assert.deepEqual(cancel.sort(), [reminderId('b'), reminderId('gone')].sort());
   assert.deepEqual(add.map((r) => r.id), [reminderId('b')]);
+});
+
+test('morning brief: today, overdue and what others owe', () => {
+  const now = new Date(2026, 11, 11, 22, 0); // Fri 22:00 local
+  const at = (d: number, h: number) => new Date(2026, 11, d, h).toISOString();
+  const b = planBrief([
+    { title: 'Call Hamza', due_at: at(12, 15) },
+    { title: 'Send deck', due_at: at(9, 9) },
+    { title: 'Signed contract', due_at: null, owed: 'them', who: 'Sara' },
+    { title: 'Next week thing', due_at: at(20, 9) },
+  ], now);
+  assert.equal(b?.at, new Date(2026, 11, 12, 8).getTime());
+  assert.equal(b?.title, '1 thing for today');
+  assert.equal(b?.body, 'Today: Call Hamza · 1 overdue · Waiting on Sara: Signed contract');
+  assert.equal(planBrief([{ title: 'Later', due_at: at(20, 9) }], now), null);
 });
