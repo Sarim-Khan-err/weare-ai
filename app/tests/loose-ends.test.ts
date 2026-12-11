@@ -40,7 +40,14 @@ test('who is not repeated when the title already names them', () => {
   assert.equal(withWho('Send the deck', 'Sara'), 'Send the deck (Sara)');
 });
 
-test('upcoming drops repeats of the same task on the same day', () => {
+test('upcoming drops repeats of the same task within a few days', () => {
   const d = dedupeUpcoming([{ title: 'Call Bilal', due_at: '2026-12-09T04:00:00Z' }, { title: 'call bilal ', due_at: '2026-12-09T09:00:00Z' }, { title: 'Call Bilal', due_at: '2026-12-10T04:00:00Z' }]);
-  assert.equal(d.length, 2);
+  assert.equal(d.length, 1);
+});
+
+test('misheard repeats of a task show once', () => {
+  const d = (title: string, day: string) => ({ title, due_at: `2026-12-${day}T09:00:00Z` });
+  const out = dedupeUpcoming([d('Call Bilal', '09'), d('Call Pilal', '09'), d('Call Pilat', '10'), d('Call Hamza', '09'),
+    d('Send pitch deck to Ahmed', '10'), d('Send pitch tech to Ahmad', '10'), d('Call Bilal', '20')]);
+  assert.deepEqual(out.map((t) => t.title), ['Call Bilal', 'Call Hamza', 'Send pitch deck to Ahmed', 'Call Bilal']);
 });

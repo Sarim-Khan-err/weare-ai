@@ -9,7 +9,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { topPeople } from '../_shared/vocab.ts';
-import { draftActions, forgetIn, hear, ownerAsks, tooShort, understand } from '../_shared/pipeline.ts';
+import { draftActions, forgetIn, hear, ownerAsks, tooShort, understand, type Item } from '../_shared/pipeline.ts';
+import { sameTask, vector } from '../_shared/dedupe.ts';
 import { cors, embed, json, voiceSample, type Heard, type VoiceSample } from '../_shared/ai.ts';
 
 Deno.serve(async (req) => {
@@ -107,9 +108,11 @@ Deno.serve(async (req) => {
 
     // Replace, never append: a retried segment must not keep items from an earlier partial run.
     await admin.from('memories').delete().eq('segment_id', seg.id);
-    if (extracted.items.length) {
+    // A task already open (said earlier, or heard slightly differently) is not saved twice.
+    const fresh = await dropRepeatTasks(admin, userId, extracted.items, itemEmbeddings);
+    if (fresh.length) {
       const { error: memErr } = await admin.from('memories').insert(
-        extracted.items.map((item, idx) => ({
+        fresh.map(({ item, embedding }) => ({
           user_id: userId,
           segment_id: seg.id,
           kind: item.kind,
@@ -118,7 +121,7 @@ Deno.serve(async (req) => {
           due_at: item.due_at ?? null,
           owed: item.owed ?? null,
           who: item.who ?? null,
-          embedding: itemEmbeddings[idx] ?? null,
+          embedding,
         })),
       );
       if (memErr) throw new Error(`Saving memories failed: ${memErr.message}`);
@@ -222,6 +225,39 @@ async function loadVoice(admin: any, userId: string): Promise<VoiceSample | null
     }
   }
   return null;
+}
+
+/**
+ * Keep only items that are not repeats of the owner's open tasks from the last two weeks. A repeat that
+ * now has a due date gives it to the open task.
+ */
+async function dropRepeatTasks(
+  // deno-lint-ignore no-explicit-any
+  admin: any, userId: string, items: Item[], embeddings: (number[] | null)[],
+): Promise<{ item: Item; embedding: number[] | null }[]> {
+  const all = items.map((item, i) => ({ item, embedding: embeddings[i] ?? null }));
+  if (!items.some((i) => i.kind === 'task')) return all;
+  let open: { id: string; title: string; due_at: string | null; embedding: unknown }[] = [];
+  try {
+    const { data } = await admin.from('memories').select('id, title, due_at, embedding').eq('user_id', userId)
+      .eq('kind', 'task').eq('done', false).gte('created_at', new Date(Date.now() - 14 * 86_400_000).toISOString()).limit(200);
+    open = data ?? [];
+  } catch (e) {
+    console.warn('repeat check skipped', e instanceof Error ? e.message : e);
+    return all;
+  }
+  const kept: typeof all = [];
+  for (const x of all) {
+    const twin = x.item.kind === 'task' &&
+      open.find((o) => sameTask({ ...x.item, embedding: x.embedding }, { ...o, embedding: vector(o.embedding) }));
+    if (!twin) {
+      kept.push(x);
+      continue;
+    }
+    console.log('repeat task skipped', JSON.stringify({ new: x.item.title, open: twin.title }));
+    if (x.item.due_at && !twin.due_at) await admin.from('memories').update({ due_at: x.item.due_at }).eq('id', twin.id);
+  }
+  return kept;
 }
 
 /** The people this owner has been heard talking about most, so their names are spelled right. */
