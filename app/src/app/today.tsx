@@ -176,8 +176,8 @@ export default function Today() {
 
           <View style={s.stats}>
             <Stat value={segments.length} label="moments" />
-            <Stat value={todo} label="to do" />
-            <Stat value={people} label="people" />
+            <Stat value={todo} label="to do" ask="What do I need to do?" />
+            <Stat value={people} label="people" ask="Who did I talk to today, and what about?" />
           </View>
 
           {error && <Text style={s.error}>{error}</Text>}
@@ -433,12 +433,23 @@ function clockTime(d: Date) {
   return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
+/** A count; tapping one with a question asks Dot it (like a suggested prompt). */
+function Stat({ value, label, ask }: { value: number; label: string; ask?: string }) {
+  const tile = (
     <Glass radius={999} style={s.stat}>
       <DotNumber value={value} dot={3.5} />
       <Text style={s.statLabel}>{label}</Text>
     </Glass>
+  );
+  if (!ask || !value) return <View style={s.statWrap}>{tile}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${value} ${label}. Ask Dot`}
+      onPress={() => router.push({ pathname: '/ask', params: { q: ask } })}
+      style={({ pressed }) => [s.statWrap, pressed && { opacity: 0.85 }]}>
+      {tile}
+    </Pressable>
   );
 }
 
@@ -561,7 +572,8 @@ const s = StyleSheet.create({
   date: { color: W.accent, fontFamily: W.mono, fontSize: 11, letterSpacing: 2 },
   title: { color: W.text, fontSize: 36, fontWeight: '200', marginTop: 4, letterSpacing: -0.5 },
   stats: { flexDirection: 'row', gap: 10, marginTop: 20, marginBottom: 28 },
-  stat: { flex: 1, paddingVertical: 14, paddingHorizontal: 18, gap: 8 },
+  statWrap: { flex: 1 },
+  stat: { paddingVertical: 14, paddingHorizontal: 18, gap: 8 },
   statLabel: { color: W.muted, fontSize: 12 },
   empty: { color: W.muted, fontSize: 14, lineHeight: 21 },
 

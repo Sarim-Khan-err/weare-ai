@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -122,7 +123,8 @@ export default function Ask() {
   const [drafts, setDrafts] = useState<string[]>([]); // ids Ask drafted in this chat
 
   // ---- Send.
-  async function send(text: string) {
+  async function send(text: string, fresh = false) {
+    const cid = fresh ? null : chatId;
     const question = text.trim();
     if (!question || busy) return;
     // The last turn is the streaming answer; replace it as text arrives.
@@ -131,10 +133,10 @@ export default function Ask() {
     setInput('');
     setBusy(true);
     try {
-      const { answer, sources, chatId: savedId, drafted } = await askMemory(question, chatId, (soFar) =>
+      const { answer, sources, chatId: savedId, drafted } = await askMemory(question, cid, (soFar) =>
         setAnswer({ role: 'assistant', content: soFar, streaming: true }),
       );
-      if (!chatId) setChatTitle(question.length > 60 ? `${question.slice(0, 57).trimEnd()}…` : question);
+      if (!cid) setChatTitle(question.length > 60 ? `${question.slice(0, 57).trimEnd()}…` : question);
       setChatId(savedId);
       setAnswer({ role: 'assistant', content: answer, sources });
       if (drafted.length) setDrafts((all) => [...all, ...drafted]); // show the approve card under the reply
@@ -145,6 +147,17 @@ export default function Ask() {
       setBusy(false);
     }
   }
+
+  // Opened from a tile on Today with a question: start a fresh chat and ask it.
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!q || asked.current === q || busy) return;
+    asked.current = q;
+    newChat();
+    send(q, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
 
   const empty = turns.length === 0;
   const canSend = input.trim().length > 0 && !busy && !rec.isRecording && !transcribing;
