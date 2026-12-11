@@ -156,7 +156,7 @@ Deno.serve(async (req) => {
           title: item.title,
           details: item.details ?? null,
           due_at: item.due_at ?? null,
-          owed: item.kind === 'task' && (item.owed === 'me' || item.owed === 'them') ? item.owed : null,
+          owed: item.kind === 'task' ? ownerOf(item.owed, heard) : null,
           who: item.kind === 'task' && item.who?.trim() ? item.who.trim() : null,
           embedding: itemEmbeddings[idx] ?? null,
         })),
@@ -404,6 +404,18 @@ async function loadVocab(admin: any, userId: string): Promise<string[]> {
     console.warn('vocab load failed', e instanceof Error ? e.message : e);
     return []; // never block listening on this
   }
+}
+
+/**
+ * Who owes a task. When voices were separated but none is the owner's ("Me"), there is no voice sample,
+ * so "I'll call him" could be anyone: mark it unknown rather than guess it's the owner's.
+ */
+function ownerOf(owed: string | null | undefined, heard: Heard | null): 'me' | 'them' | 'unknown' | null {
+  if (owed !== 'me' && owed !== 'them') return null;
+  const speakers = new Set(heard?.utterances.map((u) => u.speaker) ?? []);
+  const hasMe = heard?.utterances.some((u) => /^me$/i.test(u.speaker)) ?? false;
+  if (heard && speakers.size >= 2 && !hasMe) return 'unknown';
+  return owed;
 }
 
 type Draft = { kind: string; title: string; said: string; draft: Record<string, unknown> };

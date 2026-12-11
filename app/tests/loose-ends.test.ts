@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { looseEnds, isEmpty } from '../src/lib/loose-ends.ts';
+import { dedupeUpcoming, looseEnds, isEmpty, withWho } from '../src/lib/loose-ends.ts';
 import type { Memory } from '../src/lib/timeline.ts';
 
 const m = (p: Partial<Memory>): Memory => ({ id: Math.random().toString(), kind: 'task', title: 'x', details: null, due_at: null, done: false, ...p });
@@ -28,3 +28,19 @@ test('done tasks drop out; tasks without owed count as mine; repeats merge', () 
 });
 
 test('empty day', () => assert.ok(isEmpty(looseEnds([]))));
+
+test('promises with an unknown owner go to unsure, not mine', () => {
+  const l = looseEnds([m({ title: 'Call landlord', owed: 'unknown' })]);
+  assert.equal(l.mine.length, 0);
+  assert.equal(l.unsure.length, 1);
+});
+
+test('who is not repeated when the title already names them', () => {
+  assert.equal(withWho('Call landlord', 'landlord'), 'Call landlord');
+  assert.equal(withWho('Send the deck', 'Sara'), 'Send the deck (Sara)');
+});
+
+test('upcoming drops repeats of the same task on the same day', () => {
+  const d = dedupeUpcoming([{ title: 'Call Bilal', due_at: '2026-12-09T04:00:00Z' }, { title: 'call bilal ', due_at: '2026-12-09T09:00:00Z' }, { title: 'Call Bilal', due_at: '2026-12-10T04:00:00Z' }]);
+  assert.equal(d.length, 2);
+});

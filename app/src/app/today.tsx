@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,7 +17,8 @@ import { processSegment } from '@/lib/segments';
 import { syncReminders } from '@/lib/reminders';
 import { addToCalendar } from '@/lib/add-to-calendar';
 import { momentText } from '@/lib/share-text';
-import { isEmpty, looseEnds } from '@/lib/loose-ends';
+import { dedupeUpcoming, isEmpty, looseEnds, withWho } from '@/lib/loose-ends';
+import { hasVoiceSample } from '@/lib/voice-sample';
 import { ActionsCard } from '@/components/actions-card';
 import {
   dayKey,
@@ -44,7 +45,7 @@ export default function Today() {
     try {
       const [segs, next] = await Promise.all([loadDay(day), loadUpcoming()]);
       setSegments(segs);
-      setUpcoming(next);
+      setUpcoming(dedupeUpcoming(next));
       setError(null);
       syncReminders(); // tasks may have been added, moved or deleted
     } catch (e) {
@@ -239,12 +240,29 @@ function LooseEndsCard({ memories, onToggle }: { memories: Memory[]; onToggle: (
     <Glass strong radius={24} style={s.card}>
       <Text style={s.upcomingTitle}>LOOSE ENDS</Text>
       {l.mine.length > 0 && <Text style={s.looseHead}>You promised</Text>}
-      {l.mine.map((m) => row(m, m.who ? `${m.title} (${m.who})` : m.title, true))}
+      {l.mine.map((m) => row(m, withWho(m.title, m.who), true))}
       {l.theirs.length > 0 && <Text style={s.looseHead}>Waiting on</Text>}
       {l.theirs.map((m) => row(m, `${m.who ?? 'Someone'}: ${m.title}`, true))}
+      {l.unsure.length > 0 && <Text style={s.looseHead}>Someone said</Text>}
+      {l.unsure.map((m) => row(m, withWho(m.title, m.who), true))}
+      {l.unsure.length > 0 && <VoiceNudge />}
       {l.decided.length > 0 && <Text style={s.looseHead}>Decided</Text>}
       {l.decided.map((m) => row(m, m.title, false))}
     </Glass>
+  );
+}
+
+/** Shown when Dot heard promises but couldn't tell which voice was the owner's. */
+function VoiceNudge() {
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    hasVoiceSample().then((has) => setMissing(!has)).catch(() => {});
+  }, []);
+  if (!missing) return null;
+  return (
+    <Pressable accessibilityRole="link" onPress={() => router.push('/settings')} style={s.nudge}>
+      <Text style={s.nudgeText}>Record your voice (12 s) so Dot knows which promises are yours →</Text>
+    </Pressable>
   );
 }
 
@@ -530,6 +548,8 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   checkboxOn: { backgroundColor: W.accent, borderColor: W.accent },
+  nudge: { paddingVertical: 6 },
+  nudgeText: { color: W.accent, fontSize: 14, fontWeight: '500' },
   looseHead: { color: W.text, fontSize: 13, fontWeight: '600', marginTop: 2 },
   upcomingTitle: { color: W.muted, fontFamily: W.mono, fontSize: 10, letterSpacing: 2 },
   overdue: { color: W.danger },

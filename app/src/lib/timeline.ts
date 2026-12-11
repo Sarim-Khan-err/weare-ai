@@ -14,7 +14,7 @@ export type Memory = {
   due_at: string | null;
   done: boolean;
   /** Tasks only: 'me' = the owner owes it, 'them' = someone owes the owner. */
-  owed?: 'me' | 'them' | null;
+  owed?: 'me' | 'them' | 'unknown' | null;
   who?: string | null;
 };
 
