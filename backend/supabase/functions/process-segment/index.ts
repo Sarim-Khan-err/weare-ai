@@ -10,6 +10,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { calendarContext, fixWeekday } from '../_shared/calendar.ts';
 import { findAsks, findForgetCommand } from '../_shared/commands.ts';
+import { focusHeard } from '../_shared/focus.ts';
 import { keepGrounded } from '../_shared/grounding.ts';
 import { topPeople } from '../_shared/vocab.ts';
 import { cors, embed, generate, json, listen, scriptOf, transcribe, voiceSample, type Heard, type VoiceSample } from '../_shared/ai.ts';
@@ -70,7 +71,18 @@ Deno.serve(async (req) => {
       const name = seg.audio_path!.split('/').pop()!;
       const vocab = await loadVocab(admin, seg.user_id);
       try {
-        heard = await listen(audio, name, vocab, await loadVoice(admin, seg.user_id));
+        const voice = await loadVoice(admin, seg.user_id);
+        heard = await listen(audio, name, vocab, voice);
+        // Keep only the owner's own conversations: no TV, no strangers at the next table.
+        const focus = focusHeard(heard, voice !== null);
+        if (focus.droppedMedia || focus.droppedStrangers) {
+          console.log('focus', seg.id, { media: focus.droppedMedia, strangers: focus.droppedStrangers });
+        }
+        const used = new Set(focus.utterances.map((u) => u.thread));
+        let threads = heard.threads.filter((t) => used.has(t.id));
+        // If the main conversation was strangers, the owner's own side conversation becomes the main one.
+        if (threads.length && !threads.some((t) => t.main)) threads = threads.map((t, i) => ({ ...t, main: i === 0 }));
+        heard = { ...heard, utterances: focus.utterances, threads };
         transcript = scriptOf(heard.utterances);
       } catch (e) {
         // Gemini busy or over its free limit: plain text without speakers is better than nothing.

@@ -338,6 +338,9 @@ Speakers:
   ("Ali, pass the notes" -> the person who answers or is addressed is Ali). Otherwise "Speaker 1", "Speaker 2"...
 - In a lecture or class, the person teaching is "Teacher" (or "Teacher (Name)" once their name is heard).
 - Never merge two voices into one label. If unsure whether two lines are the same voice, keep them separate.
+- Anything coming from a TV, radio, video, podcast, song or announcement speaker is labelled "Media" (or
+  "Media (news)", "Media (song)"...), never a person's name, even when a person is talking on it. A real
+  phone or video call with the owner is NOT media: label the other side as a person.
 
 to: who the line is said to: "everyone" (a class or group), a speaker label, or "unknown".
 
