@@ -14,3 +14,7 @@ Thumbs.db
 # Downloaded competitor reels (large, third-party)
 research/vexo-audio/*.mp4
 research/vexo-audio/*.info.json
+
+# Eval audio (generated or recorded voices)
+evals/audio/
+evals/results/

@@ -17,5 +17,7 @@ foreach ($m in $migrations) {
 $functions = @('process-segment', 'ask', 'digest', 'transcribe', 'backfill-embeddings', 'delete-account')
 Write-Host "Deploying: $($functions -join ', ')"
 npx supabase functions deploy @functions --remote=$ref --use-api --yes
+# The eval harness checks its own private token (x-eval-token), not a user login.
+npx supabase functions deploy eval --remote=$ref --use-api --yes --no-verify-jwt
 if ($LASTEXITCODE -ne 0) { throw 'Function deploy failed' }
 Write-Host 'Backend is live.'

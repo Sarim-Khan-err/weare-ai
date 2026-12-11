@@ -7,9 +7,15 @@ import { vocabHint, whisperNames } from "./vocab.ts";
 // Optional overrides (no redeploy needed): WHISPER_MODEL, GEMINI_MODEL, EMBED_MODEL, GROQ_LLM_MODEL.
 
 const WHISPER_MODEL = Deno.env.get('WHISPER_MODEL') ?? 'whisper-large-v3';
-// Google retires model names for new keys; override with the GEMINI_MODEL secret.
-// 2026-12-11: gemini-3.8-flash hung (no reply in 20 s) on this key; 3.6-flash answers in ~2 s.
-const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.6-flash';
+// Gemini models to use, best first. Each has its OWN free-tier quota, so when one says "quota exceeded"
+// (429) Dot moves on to the next instead of losing speaker labels for the rest of the day.
+// Override with the GEMINI_MODELS secret (comma-separated) or GEMINI_MODEL (one, tried first).
+// 2026-12-11: gemini-3.8-flash hung on this key; 3.6-flash ran out of daily quota after ~30 recordings.
+const GEMINI_MODELS = [
+  ...(Deno.env.get('GEMINI_MODEL') ? [Deno.env.get('GEMINI_MODEL')!] : []),
+  ...(Deno.env.get('GEMINI_MODELS') ?? 'gemini-3.6-flash,gemini-3-flash-preview,gemini-3.5-flash,gemini-flash-latest,gemini-3.5-flash-lite,gemini-flash-lite-latest')
+    .split(',').map((m) => m.trim()).filter(Boolean),
+].filter((m, i, all) => all.indexOf(m) === i);
 const EMBED_MODEL = Deno.env.get('EMBED_MODEL') ?? 'gemini-embedding-001';
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
 const GROQ = 'https://api.groq.com/openai/v1';
@@ -57,31 +63,44 @@ export async function fetchRetry(
   return res!;
 }
 
-// ---- Gemini "busy" memory (a simple circuit breaker).
-// Free Gemini is often overloaded for minutes at a time. After one busy answer we skip it
-// for a while and go straight to Groq, instead of making every request wait for retries.
-// State lives per function instance, which is enough: warm instances serve most requests.
-const GEMINI_COOLDOWN_MS = 5 * 60 * 1000;
-let geminiBusyUntil = 0;
+// ---- Which Gemini models are usable right now (per-model circuit breaker).
+// A 429 means that model's quota is used up: skip it for an hour (daily quotas reset at midnight Pacific).
+// Overload (503) or a timeout: skip it for 2 minutes. State lives per function instance, which is enough:
+// warm instances serve most requests.
+const restingUntil = new Map<string, number>();
 
-const geminiReady = () => Date.now() >= geminiBusyUntil;
-
-function noteGeminiFailure(reason: string) {
-  geminiBusyUntil = Date.now() + GEMINI_COOLDOWN_MS;
-  console.warn(`gemini busy (${reason}); using groq for ${GEMINI_COOLDOWN_MS / 60000} min`);
+function rest(model: string, status: number | 'timeout' | 'network') {
+  const ms = status === 429 ? 60 * 60_000 : 2 * 60_000;
+  restingUntil.set(model, Date.now() + ms);
+  console.warn(`gemini ${model} unavailable (${status}); skipping it for ${ms / 60_000} min`);
 }
 
-/** One quick Gemini call: no retries, short time limit, and trips the busy memory on failure. */
-async function geminiFetch(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
-  if (!geminiReady()) throw new Error('Gemini recently busy; skipped');
-  try {
-    const res = await fetchRetry(url, init, 1, timeoutMs);
-    if (TEMPORARY.includes(res.status)) noteGeminiFailure(`HTTP ${res.status}`);
-    return res;
-  } catch (e) {
-    noteGeminiFailure(e instanceof Error ? e.message : 'network error');
-    throw e;
+const readyModels = () => GEMINI_MODELS.filter((m) => (restingUntil.get(m) ?? 0) <= Date.now());
+
+/**
+ * Call Gemini with the first model that answers. `path` is the method after the model name
+ * (":generateContent"). Returns the response and the model that gave it. Throws when every model
+ * is resting or failing, so callers fall back to Groq/Whisper.
+ */
+async function geminiCall(path: string, init: RequestInit, timeoutMs: number): Promise<{ res: Response; model: string }> {
+  const models = readyModels();
+  if (!models.length) throw new Error('Every Gemini model is resting (quota or overload)');
+  let last = '';
+  for (const model of models) {
+    try {
+      const res = await fetchRetry(`${GEMINI}/${model}${path}`, init, 1, timeoutMs);
+      if (res.ok) return { res, model };
+      last = `Gemini ${model} ${res.status}: ${(await res.text()).slice(0, 200)}`;
+      if (TEMPORARY.includes(res.status) || res.status === 404) rest(model, res.status);
+      else throw new Error(last); // a bad request won't get better on another model
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.startsWith('Gemini ')) throw e;
+      rest(model, msg.startsWith('Timed out') ? 'timeout' : 'network');
+      last = `Gemini ${model}: ${msg}`;
+    }
   }
+  throw new Error(last || 'Gemini unavailable');
 }
 
 const groqAuth = () => ({ Authorization: `Bearer ${Deno.env.get('GROQ_API_KEY')}` });
@@ -148,7 +167,7 @@ export async function embed(texts: string[], { fast = false } = {}): Promise<num
       })),
     }),
   };
-  const res = fast ? await geminiFetch(url, init, 3000) : await fetchRetry(url, init, 4, 15000);
+  const res = await fetchRetry(url, init, fast ? 1 : 4, fast ? 3000 : 15000);
   if (!res.ok) throw new Error(`Embeddings ${res.status}: ${await res.text()}`);
   return ((await res.json()).embeddings ?? []).map((e: { values: number[] }) => e.values);
 }
@@ -182,8 +201,8 @@ export async function generate(opts: GenerateOptions): Promise<string> {
 export async function* generateStream(opts: GenerateOptions): AsyncGenerator<string> {
   let res: Response;
   try {
-    res = await geminiFetch(
-      `${GEMINI}/${GEMINI_MODEL}:streamGenerateContent?alt=sse`,
+    ({ res } = await geminiCall(
+      ':streamGenerateContent?alt=sse',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...geminiAuth() },
@@ -194,7 +213,7 @@ export async function* generateStream(opts: GenerateOptions): AsyncGenerator<str
         }),
       },
       15000, // 3.6-flash thinks before its first token
-    );
+    ));
     if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
   } catch (e) {
     console.warn('gemini stream failed, falling back to groq:', e instanceof Error ? e.message : e);
@@ -247,8 +266,8 @@ async function* sseData(res: Response): AsyncGenerator<string> {
 }
 
 async function generateGemini({ prompt, system, schema, temperature = 0.2 }: GenerateOptions): Promise<string> {
-  const res = await geminiFetch(
-    `${GEMINI}/${GEMINI_MODEL}:generateContent`,
+  const { res, model } = await geminiCall(
+    ':generateContent',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...geminiAuth() },
@@ -263,9 +282,8 @@ async function generateGemini({ prompt, system, schema, temperature = 0.2 }: Gen
     },
     25000, // non-streamed calls (extraction) return the whole answer, so allow longer
   );
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
   const body = await res.json();
-  logUsage('generate', body.usageMetadata);
+  logUsage('generate', body.usageMetadata, undefined, model);
   const text = body.candidates?.[0]?.content?.parts?.[0]?.text;
   if (typeof text !== 'string') throw new Error('Gemini returned no text');
   return text;
@@ -277,12 +295,12 @@ async function generateGemini({ prompt, system, schema, temperature = 0.2 }: Gen
  * Sum them with `supabase logs --search usage` (see docs/cost.md).
  */
 // deno-lint-ignore no-explicit-any
-export function logUsage(step: string, u: any, seconds?: number) {
+export function logUsage(step: string, u: any, seconds?: number, model = GEMINI_MODELS[0]) {
   if (!u) return;
   // deno-lint-ignore no-explicit-any
   const byMode = (mode: string) => (u.promptTokensDetails ?? []).find((d: any) => d.modality === mode)?.tokenCount ?? 0;
   console.log('usage', JSON.stringify({
-    step, model: GEMINI_MODEL, audio: byMode('AUDIO'), text: byMode('TEXT') || (u.promptTokenCount ?? 0) - byMode('AUDIO'),
+    step, model, audio: byMode('AUDIO'), text: byMode('TEXT') || (u.promptTokenCount ?? 0) - byMode('AUDIO'),
     out: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0), ...(seconds ? { seconds } : {}),
   }));
 }
@@ -351,6 +369,9 @@ like friends whispering during class, is its own thread (1, 2...). A thread has 
 scene.kind: one of ${SCENES.join(', ')}. scene.place: where it seems to be, short ("classroom", "car", "cafe"),
 or "" if unclear. scene.note: anything about the surroundings worth remembering, under 12 words, or "".
 
+The owner's AI assistant is called Dot. When anyone speaks to it ("Hey Dot, ...", "Dot, forget that"), keep those
+words exactly, including "Hey Dot" or "Dot," at the start, and set to: "Dot". Never drop or reword them.
+
 Text rules: write each line as spoken, in Latin script only. English stays English; Urdu is written as Roman Urdu
 ("theek hai, kal milte hain"). Never use Urdu/Arabic script. Skip noise, music lyrics and filler. "at" is mm:ss.
 If nobody speaks, return empty utterances.`;
@@ -406,22 +427,23 @@ export async function voiceSample(audio: Blob, filename: string): Promise<VoiceS
   return { mimeType: AUDIO_TYPES[ext] ?? (audio.type || 'audio/mp4'), data: encodeBase64(new Uint8Array(await audio.arrayBuffer())) };
 }
 
-export const OWNER_HINT = `The FIRST audio clip is only a sample of the phone owner's voice; do not transcribe it.
-The SECOND clip is the recording. Label every line spoken in the owner's voice "Me". Only use "Me" when the voice
-clearly matches the sample; other voices get the usual labels.`;
+export const OWNER_HINT = `There are two audio clips, each introduced by a label. "VOICE SAMPLE" is only the phone owner reading
+a fixed sentence so you know their voice: never transcribe it. "RECORDING" is what to transcribe, even if it is short.
+Label every line in the owner's voice "Me". Only use "Me" when the voice clearly matches the sample (pitch, accent,
+pace); a different person of the same gender is NOT the owner. Other voices get the usual labels.`;
 
 export async function listen(audio: Blob, filename: string, vocab: string[] = [], owner: VoiceSample | null = null): Promise<Heard> {
   const ext = filename.split('.').pop()?.toLowerCase() ?? '';
   const mimeType = AUDIO_TYPES[ext] ?? (audio.type || 'audio/mp4');
   const data = encodeBase64(new Uint8Array(await audio.arrayBuffer()));
-  const res = await fetchRetry(
-    `${GEMINI}/${GEMINI_MODEL}:generateContent`,
+  const { res, model } = await geminiCall(
+    ':generateContent',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...geminiAuth() },
       body: JSON.stringify({
         contents: [{ parts: [
-          ...(owner ? [{ inlineData: owner }] : []),
+          ...(owner ? [{ text: 'VOICE SAMPLE (do not transcribe):' }, { inlineData: owner }, { text: 'RECORDING:' }] : []),
           { inlineData: { mimeType, data } },
           { text: `${owner ? `${OWNER_HINT}\n\n` : ''}${LISTEN_PROMPT}
 ${vocabHint(vocab)}` },
@@ -429,12 +451,10 @@ ${vocabHint(vocab)}` },
         generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: LISTEN_SCHEMA },
       }),
     },
-    2,
-    100_000,
+    60_000,
   );
-  if (!res.ok) throw new Error(`Gemini listen ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const body = await res.json();
-  logUsage('listen', body.usageMetadata);
+  logUsage('listen', body.usageMetadata, undefined, model);
   const text = body.candidates?.[0]?.content?.parts?.[0]?.text;
   if (typeof text !== 'string') throw new Error('Gemini listen returned no text');
   return cleanHeard(JSON.parse(text));
