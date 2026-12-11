@@ -23,9 +23,9 @@ const GMAIL_SEND = 'https://www.googleapis.com/auth/gmail.send';
 // "offline" + "consent" make Google return a refresh token every time, not just the first.
 const OFFLINE = { access_type: 'offline', prompt: 'consent' };
 
-async function saveGoogleToken(userId: string, refreshToken: string) {
-  const { error } = await supabase.from('google_tokens')
-    .upsert({ user_id: userId, refresh_token: refreshToken, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+async function saveGoogleToken(refreshToken: string) {
+  // Saved through a server function: the app can write its Gmail permission but never read it back.
+  const { error } = await supabase.rpc('save_google_token', { token: refreshToken });
   if (error) console.warn('Could not save Gmail permission', error.message);
 }
 
@@ -43,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
       // Google only hands out the refresh token at sign-in; keep it so Dot can send approved emails.
-      if (s?.provider_refresh_token) saveGoogleToken(s.user.id, s.provider_refresh_token);
+      if (s?.provider_refresh_token) saveGoogleToken(s.provider_refresh_token);
     });
     return () => data.subscription.unsubscribe();
   }, []);
