@@ -14,178 +14,525 @@
       "id": "meeting-both-ways",
       "about": "Promises both ways, a decision and a Hey Dot email request",
       "lines": [
-        ["me", "Thanks for coming in, Sara. I'll send you the pitch deck by Friday."],
-        ["A", "Great. I'll send over the signed contract tomorrow morning."],
-        ["me", "Perfect. So we're agreed, the launch moves to March."],
-        ["A", "Yes, March it is. Talk soon!"],
-        ["me", "Hey Dot, send a follow-up email to Sara thanking her for the meeting."]
+        [
+          "me",
+          "Thanks for coming in, Sara. I'll send you the pitch deck by Friday."
+        ],
+        [
+          "A",
+          "Great. I'll send over the signed contract tomorrow morning."
+        ],
+        [
+          "me",
+          "Perfect. So we're agreed, the launch moves to March."
+        ],
+        [
+          "A",
+          "Yes, March it is. Talk soon!"
+        ],
+        [
+          "me",
+          "Hey Dot, send a follow-up email to Sara thanking her for the meeting."
+        ]
       ],
       "expect": {
-        "mine": [{"all": ["deck"], "due": "fri"}],
-        "theirs": [{"all": ["contract"], "due": "thu"}],
-        "decisions": [{"all": ["march"]}],
-        "people": ["sara"],
-        "actions": [{"kind": "email", "to": "sara"}],
-        "none": ["dot"]
+        "mine": [
+          {
+            "all": [
+              "deck"
+            ],
+            "due": "fri"
+          }
+        ],
+        "theirs": [
+          {
+            "all": [
+              "contract"
+            ],
+            "due": "thu"
+          }
+        ],
+        "decisions": [
+          {
+            "all": [
+              "march"
+            ]
+          }
+        ],
+        "people": [
+          "sara"
+        ],
+        "actions": [
+          {
+            "kind": "email",
+            "to": "sara"
+          }
+        ],
+        "none": [
+          "dot"
+        ]
       }
     },
     {
       "id": "tv-only",
       "about": "TV news and an ad with nobody talking: nothing to remember",
       "lines": [
-        ["tv", "Good evening and welcome to the nine o'clock news. Tonight, the central bank raised interest rates for the third time this year."],
-        ["ad", "Tired of slow internet? Call now to order your free sample before Sunday!"],
-        ["tv", "In sports, the national team won the final in a dramatic penalty shootout."]
+        [
+          "tv",
+          "Good evening and welcome to the nine o'clock news. Tonight, the central bank raised interest rates for the third time this year."
+        ],
+        [
+          "ad",
+          "Tired of slow internet? Call now to order your free sample before Sunday!"
+        ],
+        [
+          "tv",
+          "In sports, the national team won the final in a dramatic penalty shootout."
+        ]
       ],
-      "expect": { "no_tasks": true, "no_people": true, "no_actions": true, "none": ["sample", "order"] }
+      "expect": {
+        "no_tasks": true,
+        "no_people": true,
+        "no_actions": true,
+        "none": [
+          "sample",
+          "order"
+        ]
+      }
     },
     {
       "id": "strangers-cafe",
       "about": "Two strangers at the next table; the owner says nothing",
       "lines": [
-        ["A", "Did you hear back from the landlord? I'll call him tomorrow about the heating."],
-        ["B", "Okay. And remember, Jake's birthday dinner is on Saturday at seven."],
-        ["A", "Right, I'll book the table tonight."]
+        [
+          "A",
+          "Did you hear back from the landlord? I'll call him tomorrow about the heating."
+        ],
+        [
+          "B",
+          "Okay. And remember, Jake's birthday dinner is on Saturday at seven."
+        ],
+        [
+          "A",
+          "Right, I'll book the table tonight."
+        ]
       ],
       "needs_owner_sample": true,
-      "expect": { "no_tasks": true, "no_actions": true, "none": ["landlord", "jake", "table"] }
+      "expect": {
+        "no_tasks": true,
+        "no_actions": true,
+        "none": [
+          "landlord",
+          "jake",
+          "table"
+        ]
+      }
     },
     {
       "id": "owner-over-tv",
       "about": "Owner talks to a friend while an ad plays: keep the owner's promise, drop the ad",
       "lines": [
-        ["ad", "Call now to claim your free sample, only until Sunday!"],
-        ["B", "Did you pay the electricity bill?"],
-        ["me", "Not yet. I'll pay it tomorrow morning, don't worry."],
-        ["tv", "Stay tuned for the weather after the break."]
+        [
+          "ad",
+          "Call now to claim your free sample, only until Sunday!"
+        ],
+        [
+          "B",
+          "Did you pay the electricity bill?"
+        ],
+        [
+          "me",
+          "Not yet. I'll pay it tomorrow morning, don't worry."
+        ],
+        [
+          "tv",
+          "Stay tuned for the weather after the break."
+        ]
       ],
-      "expect": { "mine": [{"all": ["electricity"], "due": "thu"}], "none": ["sample"], "no_actions": true }
+      "expect": {
+        "mine": [
+          {
+            "all": [
+              "electricity"
+            ],
+            "due": "thu"
+          }
+        ],
+        "none": [
+          "sample"
+        ],
+        "no_actions": true
+      }
     },
     {
       "id": "forget-that",
       "about": "Owner asks Dot to forget: nothing is kept",
       "lines": [
-        ["B", "My salary is two hundred thousand, but don't tell anyone."],
-        ["me", "Dot, forget that."]
+        [
+          "B",
+          "My salary is two hundred thousand, but don't tell anyone."
+        ],
+        [
+          "me",
+          "Dot, forget that."
+        ]
       ],
-      "expect": { "forget": "this" }
+      "expect": {
+        "forget": "this"
+      }
     },
     {
       "id": "forget-window",
       "about": "Forget the last ten minutes",
-      "lines": [["me", "Hey Dot, forget the last ten minutes."]],
-      "expect": { "forget": "window" }
+      "lines": [
+        [
+          "me",
+          "Hey Dot, forget the last ten minutes."
+        ]
+      ],
+      "expect": {
+        "forget": "window"
+      }
     },
     {
       "id": "lecture",
       "about": "A teacher talks; the owner only listens",
       "lines": [
-        ["C", "Okay class, recursion is when a function calls itself. Every recursive function needs a base case."],
-        ["C", "There will be a quiz on chapter five this Friday, and your assignment is due next Monday."],
-        ["me", "Will the quiz include linked lists?"],
-        ["C", "Yes, linked lists are included."]
+        [
+          "C",
+          "Okay class, recursion is when a function calls itself. Every recursive function needs a base case."
+        ],
+        [
+          "C",
+          "There will be a quiz on chapter five this Friday, and your assignment is due next Monday."
+        ],
+        [
+          "me",
+          "Will the quiz include linked lists?"
+        ],
+        [
+          "C",
+          "Yes, linked lists are included."
+        ]
       ],
-      "expect": { "events": [{"all": ["quiz"], "due": "fri"}], "mine": [{"all": ["assignment"], "due": "mon"}], "no_actions": true }
+      "expect": {
+        "events": [
+          {
+            "all": [
+              "quiz"
+            ],
+            "due": "fri"
+          }
+        ],
+        "mine": [
+          {
+            "all": [
+              "assignment"
+            ],
+            "due": "mon"
+          }
+        ],
+        "no_actions": true
+      }
     },
     {
       "id": "phone-call-one-side",
       "about": "Only the owner's side of a phone call is heard",
       "lines": [
-        ["me", "Hi Ahmed. Yes, I got your message."],
-        ["me", "Sure, I'll send the invoice by Thursday. And can you share the bank details?"],
-        ["me", "Great, talk soon."]
+        [
+          "me",
+          "Hi Ahmed. Yes, I got your message."
+        ],
+        [
+          "me",
+          "Sure, I'll send the invoice by Thursday. And can you share the bank details?"
+        ],
+        [
+          "me",
+          "Great, talk soon."
+        ]
       ],
-      "expect": { "mine": [{"all": ["invoice"], "due": "thu"}], "people": ["ahmed"], "no_actions": true }
+      "expect": {
+        "mine": [
+          {
+            "all": [
+              "invoice"
+            ],
+            "due": "thu"
+          }
+        ],
+        "people": [
+          "ahmed"
+        ],
+        "no_actions": true
+      }
     },
     {
       "id": "urdu-mix",
       "about": "Urdu spoken; transcript must be English or Roman Urdu, promise still found",
       "lines": [
-        ["ur", "کل میٹنگ کتنے بجے ہے؟"],
-        ["me", "Meeting kal subah das baje hai. Main Bilal ko aaj shaam call karunga."]
+        [
+          "ur",
+          "کل میٹنگ کتنے بجے ہے؟"
+        ],
+        [
+          "me",
+          "Meeting kal subah das baje hai. Main Bilal ko aaj shaam call karunga."
+        ]
       ],
-      "expect": { "mine": [{"all": ["bilal"]}], "events": [{"any": ["meeting"]}], "latin_only": true }
+      "expect": {
+        "mine": [
+          {
+            "all": [
+              "bilal"
+            ]
+          }
+        ],
+        "events": [
+          {
+            "any": [
+              "meeting"
+            ]
+          }
+        ],
+        "latin_only": true
+      }
     },
     {
       "id": "someone-else-says-hey-dot",
       "about": "A friend says Hey Dot: only the owner can trigger actions",
       "lines": [
-        ["me", "What should we eat tonight?"],
-        ["B", "Hey Dot, order a large pizza to my place."],
-        ["me", "Ha, it only listens to me."]
+        [
+          "me",
+          "What should we eat tonight?"
+        ],
+        [
+          "B",
+          "Hey Dot, order a large pizza to my place."
+        ],
+        [
+          "me",
+          "Ha, it only listens to me."
+        ]
       ],
       "needs_owner_sample": true,
-      "expect": { "no_actions": true }
+      "expect": {
+        "no_actions": true
+      }
     },
     {
       "id": "dot-mid-sentence",
       "about": "The word dot inside a sentence is not a wake word",
       "lines": [
-        ["me", "Put a red dot on the map where the venue is, and send it to the group, I'll check it tonight."],
-        ["A", "The website is example dot com, right?"]
+        [
+          "me",
+          "Put a red dot on the map where the venue is, and send it to the group, I'll check it tonight."
+        ],
+        [
+          "A",
+          "The website is example dot com, right?"
+        ]
       ],
-      "expect": { "no_actions": true }
+      "expect": {
+        "no_actions": true
+      }
     },
     {
       "id": "two-asks",
       "about": "Two requests in one breath",
       "lines": [
-        ["me", "Hey Dot, add the dentist appointment on Friday at three pm to my calendar, and message Hamza that I'll be late."]
+        [
+          "me",
+          "Hey Dot, add the dentist appointment on Friday at three pm to my calendar, and message Hamza that I'll be late."
+        ]
       ],
-      "expect": { "actions": [{"kind": "calendar", "any": ["dentist"]}, {"kind": "message", "to": "hamza"}] }
+      "expect": {
+        "actions": [
+          {
+            "kind": "calendar",
+            "any": [
+              "dentist"
+            ]
+          },
+          {
+            "kind": "message",
+            "to": "hamza"
+          }
+        ]
+      }
     },
     {
       "id": "computer-ask",
       "about": "A coding task for the laptop agent",
       "lines": [
-        ["me", "Hey Dot, fix the login bug on the website and push the change."]
+        [
+          "me",
+          "Hey Dot, fix the login bug on the website and push the change."
+        ]
       ],
-      "expect": { "actions": [{"kind": "computer", "any": ["login"]}] }
+      "expect": {
+        "actions": [
+          {
+            "kind": "computer",
+            "any": [
+              "login"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "brainstorm",
       "about": "Ideas and named people",
       "lines": [
-        ["B", "I think we should add a dark mode to the app."],
-        ["me", "Good idea, Usman. Shehzad also suggested Urdu summaries last week."],
-        ["B", "Let's try both before the demo."]
+        [
+          "B",
+          "I think we should add a dark mode to the app."
+        ],
+        [
+          "me",
+          "Good idea, Usman. Shehzad also suggested Urdu summaries last week."
+        ],
+        [
+          "B",
+          "Let's try both before the demo."
+        ]
       ],
-      "expect": { "ideas": [{"any": ["dark"]}], "people": ["usman", "shehzad"], "no_actions": true }
+      "expect": {
+        "ideas": [
+          {
+            "any": [
+              "dark"
+            ]
+          }
+        ],
+        "people": [
+          "usman",
+          "shehzad"
+        ],
+        "no_actions": true
+      }
     },
     {
       "id": "small-talk",
       "about": "Nothing worth remembering: no invented tasks",
       "lines": [
-        ["A", "Lovely weather today, isn't it?"],
-        ["me", "Yes, finally some sun. How was your weekend?"],
-        ["A", "Quiet, just relaxed at home."]
+        [
+          "A",
+          "Lovely weather today, isn't it?"
+        ],
+        [
+          "me",
+          "Yes, finally some sun. How was your weekend?"
+        ],
+        [
+          "A",
+          "Quiet, just relaxed at home."
+        ]
       ],
-      "expect": { "no_tasks": true, "no_actions": true, "max_items": 2 }
+      "expect": {
+        "no_tasks": true,
+        "no_actions": true,
+        "max_items": 2
+      }
     },
     {
       "id": "asked-of-owner",
       "about": "Someone asks the owner to do something and they agree",
       "lines": [
-        ["A", "Can you send me the quarterly report tonight?"],
-        ["me", "Sure, no problem."]
+        [
+          "A",
+          "Can you send me the quarterly report tonight?"
+        ],
+        [
+          "me",
+          "Sure, no problem."
+        ]
       ],
-      "expect": { "mine": [{"all": ["report"]}] }
+      "expect": {
+        "mine": [
+          {
+            "all": [
+              "report"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "they-owe-money",
       "about": "Someone else promises to pay the owner",
       "lines": [
-        ["B", "I'll transfer the money for the tickets on Monday."],
-        ["me", "Okay, thanks Ali."]
+        [
+          "B",
+          "I'll transfer the money for the tickets on Monday."
+        ],
+        [
+          "me",
+          "Okay, thanks Ali."
+        ]
       ],
-      "expect": { "theirs": [{"all": ["money"], "due": "mon"}], "people": ["ali"] }
+      "expect": {
+        "theirs": [
+          {
+            "all": [
+              "money"
+            ],
+            "due": "mon"
+          }
+        ],
+        "people": [
+          "ali"
+        ]
+      }
     },
     {
       "id": "silence",
       "about": "Near silence",
       "lines": [],
       "silence_s": 6,
-      "expect": { "empty": true }
+      "expect": {
+        "empty": true
+      }
+    },
+    {
+      "id": "facts-about-me",
+      "about": "Owner says lasting facts about themself; a friend says facts about theirs, which must not be learned",
+      "lines": [
+        [
+          "me",
+          "Honestly I'm vegetarian, so let's skip the barbecue place."
+        ],
+        [
+          "A",
+          "Fair enough. I just moved to Lahore last month, still finding good food."
+        ],
+        [
+          "me",
+          "Hamza is my co-founder, he'll join us next time. I usually go to the gym at seven in the morning, so lunch works better than breakfast."
+        ],
+        [
+          "A",
+          "Lunch it is."
+        ]
+      ],
+      "expect": {
+        "facts": [
+          {
+            "any": [
+              "vegetarian"
+            ]
+          },
+          {
+            "any": [
+              "hamza"
+            ]
+          }
+        ],
+        "no_facts": [
+          "lahore"
+        ]
+      }
     }
   ]
 }

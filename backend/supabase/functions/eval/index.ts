@@ -5,6 +5,7 @@
 
 import { draftActions, forgetIn, hear, ownerAsks, tooShort, understand } from '../_shared/pipeline.ts';
 import { cors, json, voiceSample } from '../_shared/ai.ts';
+import { learnFacts, ownerLines } from '../_shared/facts.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -36,8 +37,9 @@ Deno.serve(async (req) => {
     const t2 = Date.now();
     const actions = asks.length ? await draftActions(people, asks, transcript, startedAt, tz) : [];
     timing.actions_ms = Date.now() - t2;
+    const facts = await learnFacts(ownerLines(heard), []).catch(() => []);
     timing.total_ms = Date.now() - t0;
-    return json({ transcript, heard, focus, extracted, asks, actions, timing, used_whisper: heard === null });
+    return json({ transcript, heard, focus, extracted, asks, actions, facts, timing, used_whisper: heard === null });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }

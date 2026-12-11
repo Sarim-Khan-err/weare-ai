@@ -441,6 +441,17 @@ const LISTEN_SCHEMA = {
   required: ['scene', 'threads', 'utterances'],
 };
 
+/** With a voice sample: the model also says which label is the owner's voice, decided after labelling. */
+const LISTEN_SCHEMA_OWNER = {
+  ...LISTEN_SCHEMA,
+  properties: {
+    ...LISTEN_SCHEMA.properties,
+    owner_voice: { type: 'STRING' },
+    owner_match: { type: 'STRING', enum: ['certain', 'likely', 'unsure', 'none'] },
+  },
+  required: [...LISTEN_SCHEMA.required, 'owner_voice', 'owner_match'],
+};
+
 const AUDIO_TYPES: Record<string, string> = {
   m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', webm: 'audio/webm', ogg: 'audio/ogg',
   mp3: 'audio/mp3', wav: 'audio/wav', flac: 'audio/flac', '3gp': 'audio/3gpp',
@@ -460,8 +471,12 @@ export async function voiceSample(audio: Blob, filename: string): Promise<VoiceS
 
 export const OWNER_HINT = `There are two audio clips, each introduced by a label. "VOICE SAMPLE" is only the phone owner reading
 a fixed sentence so you know their voice: never transcribe it. "RECORDING" is what to transcribe, even if it is short.
-Label every line in the owner's voice "Me". Only use "Me" when the voice clearly matches the sample (pitch, accent,
-pace); a different person of the same gender is NOT the owner. Other voices get the usual labels.`;
+Work in two steps. First label the voices in the RECORDING by sound alone, as usual ("Speaker 1", "Speaker 2", a
+name...), keeping each voice's label the same on every line whatever is being said. Then compare each label's voice
+with the VOICE SAMPLE (pitch, timbre, accent, pace) and set owner_voice to the label that is the same person, or ""
+if none is. owner_match says how sure you are: "certain" (same voice, no doubt), "likely", "unsure", or "none" (the
+owner is not speaking: often true when strangers talk nearby). A different person of the same gender is NOT the
+owner. Never decide who is the owner from what they say.`;
 
 export async function listen(audio: Blob, filename: string, vocab: string[] = [], owner: VoiceSample | null = null): Promise<Heard> {
   const ext = filename.split('.').pop()?.toLowerCase() ?? '';
@@ -479,7 +494,7 @@ export async function listen(audio: Blob, filename: string, vocab: string[] = []
           { text: `${owner ? `${OWNER_HINT}\n\n` : ''}${LISTEN_PROMPT}
 ${vocabHint(vocab)}` },
         ] }],
-        generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: LISTEN_SCHEMA },
+        generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: owner ? LISTEN_SCHEMA_OWNER : LISTEN_SCHEMA },
       }),
     },
     60_000,
@@ -488,7 +503,13 @@ ${vocabHint(vocab)}` },
   logUsage('listen', body.usageMetadata, undefined, model);
   const text = body.candidates?.[0]?.content?.parts?.[0]?.text;
   if (typeof text !== 'string') throw new Error('Gemini listen returned no text');
-  return cleanHeard(JSON.parse(text));
+  const raw = JSON.parse(text);
+  const heard = cleanHeard(raw);
+  if (!owner) return heard;
+  // Only a sure match becomes "Me"; otherwise promises stay "someone said" rather than being pinned on the owner.
+  const sure = raw.owner_match === 'certain';
+  console.log('owner voice', JSON.stringify({ voice: raw.owner_voice, match: raw.owner_match }));
+  return asOwner(heard, sure && typeof raw.owner_voice === 'string' ? raw.owner_voice : '');
 }
 
 export function cleanHeard(raw: Partial<Heard>): Heard {
@@ -516,6 +537,19 @@ export function cleanHeard(raw: Partial<Heard>): Heard {
     threads,
     utterances,
   };
+}
+
+/**
+ * Rename the voice that matched the sample to "Me", everywhere (speaker and who lines are said to). Picking the
+ * owner after the voices are labelled keeps one voice from being split into "Me" and "Speaker 1" by content.
+ */
+export function asOwner(heard: Heard, ownerVoice: string): Heard {
+  const label = ownerVoice.trim();
+  if (/^me$/i.test(label)) return heard; // the model already called that voice "Me"
+  // No sure match (or a label that isn't in the recording): nobody is "Me", even if the model wrote it.
+  const valid = label && !/^media/i.test(label) && heard.utterances.some((u) => u.speaker === label);
+  const swap = (x: string) => (valid && x === label ? 'Me' : /^me$/i.test(x) ? 'Someone' : x);
+  return { ...heard, utterances: heard.utterances.map((u) => ({ ...u, speaker: swap(u.speaker), to: swap(u.to) })) };
 }
 
 /** "Teacher → everyone: ..." lines: readable for people, search and the extraction model. */

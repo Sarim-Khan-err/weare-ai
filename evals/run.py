@@ -255,6 +255,13 @@ def score(scene: dict, res: dict) -> list[str]:
         if not ok:
             fails.append(f"actions: missing {want['kind']}" + (f" to {want['to']}" if want.get('to') else '') +
                          f" (got {[(a['kind'], a['title']) for a in actions]})")
+    learned = ' | '.join(res.get('facts') or []).lower()
+    for want in e.get('facts', []):
+        if not any(w in learned for w in want['any']):
+            fails.append(f'facts: missing {want["any"]} (got {res.get("facts")})')
+    for bad in e.get('no_facts', []):
+        if bad in learned:
+            fails.append(f'facts: learned "{bad}" from someone else (got {res.get("facts")})')
     if e.get('latin_only'):
         import re
         if re.search(r'[\u0600-\u06FF\u0900-\u097F]', res.get('transcript', '')):
