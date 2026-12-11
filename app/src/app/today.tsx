@@ -18,6 +18,7 @@ import { syncReminders } from '@/lib/reminders';
 import { addToCalendar } from '@/lib/add-to-calendar';
 import { momentText } from '@/lib/share-text';
 import { isEmpty, looseEnds } from '@/lib/loose-ends';
+import { ActionsCard } from '@/components/actions-card';
 import {
   dayKey,
   deleteMoment,
@@ -174,6 +175,8 @@ export default function Today() {
             ready={segments.some((x) => x.status === 'extracted')}
             stillProcessing={pending}
           />
+
+          {isToday && <ActionsCard />}
 
           <LooseEndsCard memories={memories} onToggle={toggle} />
 

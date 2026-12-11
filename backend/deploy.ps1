@@ -7,7 +7,7 @@ $ref = 'shplbytbkrfrxamzydqa'
 Set-Location $PSScriptRoot
 
 # Migrations not yet applied by hand. Add new ones here.
-$migrations = @('supabase/migrations/0006_search_by_time_and_words.sql', 'supabase/migrations/0007_loose_ends.sql')
+$migrations = @('supabase/migrations/0006_search_by_time_and_words.sql', 'supabase/migrations/0007_loose_ends.sql', 'supabase/migrations/0008_actions.sql')
 foreach ($m in $migrations) {
   Write-Host "Applying $m"
   npx supabase db query --remote=$ref (Get-Content $m -Raw)

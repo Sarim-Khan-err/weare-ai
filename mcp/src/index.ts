@@ -15,7 +15,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 
 import { login } from './login.ts';
-import { addTask, askMemory, completeTask, getDay, openTasks, people, rescheduleTask, searchMoments } from './memory.ts';
+import { addTask, approvedActions, askMemory, finishAction, completeTask, getDay, openTasks, people, rescheduleTask, searchMoments } from './memory.ts';
 import { supabase } from './supabase.ts';
 
 const NOT_SIGNED_IN = 'Not signed in to Weare. Open a terminal in the Weare AI `mcp` folder, run `npm run login`, then try again.';
@@ -123,6 +123,33 @@ async function serve() {
       annotations: action,
     },
     ({ id }) => tool(() => completeTask(id))(),
+  );
+
+  server.registerTool(
+    'approved_actions',
+    {
+      title: 'Requests the user approved',
+      description:
+        'Things the user asked Ezo to do out loud ("Hey Ezo, update the pricing page") and approved on their phone, oldest first, with ids. Work on these when the user asks you to check Ezo, then report each with finish_action.',
+      inputSchema: {},
+      annotations: readOnly,
+    },
+    () => tool(() => approvedActions())(),
+  );
+
+  server.registerTool(
+    'finish_action',
+    {
+      title: 'Report an approved request done',
+      description: 'After doing an approved request, report the result so it shows as done on the user’s phone. Set ok=false with the reason if you could not do it.',
+      inputSchema: {
+        id: z.string().uuid().describe('Request id from approved_actions'),
+        result: z.string().min(1).describe('One or two sentences on what you did'),
+        ok: z.boolean().default(true),
+      },
+      annotations: action,
+    },
+    ({ id, result, ok }) => tool(() => finishAction(id, result, ok))(),
   );
 
   server.registerTool(

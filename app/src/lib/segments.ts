@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
 
 import type { CaptureMode } from '@/lib/capture-mode';
+import { notifyActions } from '@/lib/reminders';
 import { supabase } from '@/lib/supabase';
 
 /** Web records WebM in the browser; native presets record AAC in an .m4a container. */
@@ -82,9 +83,14 @@ export async function uploadSegment(
  * the function records 'failed' on the row itself, and Today shows the status.
  */
 export async function processSegment(id: string) {
-  const { error } = await supabase.functions.invoke('process-segment', {
+  const { data, error } = await supabase.functions.invoke('process-segment', {
     // The phone's time zone, so "by Friday" becomes the right date.
     body: { segment_id: id, tz_offset_min: -new Date().getTimezoneOffset() },
   });
   if (error) throw error;
+  // "Hey Ezo, …" requests: tell the owner there's something to approve.
+  const proposed: unknown = data?.actions;
+  if (Array.isArray(proposed) && proposed.length) {
+    notifyActions(proposed.map(String)).catch(() => {});
+  }
 }

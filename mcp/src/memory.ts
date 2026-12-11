@@ -204,3 +204,43 @@ export async function addTask(title: string, details?: string, dueAt?: string): 
   }
   return `Added "${title}"${due ? `, due ${when(due)}` : ''}. It shows on the user's Today screen.`;
 }
+
+type ActionRow = { id: string; kind: string; title: string; said: string; draft: Record<string, unknown>; created_at: string };
+
+/**
+ * Requests the user spoke to their band ("Hey Ezo, update the pricing on my website") and then
+ * approved on their phone. These are the agent's to do; nothing here is unapproved.
+ */
+export async function approvedActions(): Promise<string> {
+  const { data, error } = await supabase
+    .from('actions')
+    .select('id, kind, title, said, draft, created_at')
+    .eq('status', 'approved')
+    .order('created_at')
+    .limit(20);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as ActionRow[];
+  if (!rows.length) return 'Nothing approved is waiting. The user approves requests on their phone first.';
+  return rows
+    .map((a) => {
+      const d = a.draft ?? {};
+      const steps = Array.isArray(d.steps) && d.steps.length ? `\n  steps: ${(d.steps as string[]).join(' → ')}` : '';
+      const body = typeof d.body === 'string' && d.body ? `\n  draft: ${d.body}` : '';
+      return `- [${a.id}] ${a.title} (${a.kind}, ${when(a.created_at)})\n  they said: "${a.said}"${steps}${body}`;
+    })
+    .join('\n');
+}
+
+/** Report back on an approved request: it shows as done (or failed, with why) on the phone. */
+export async function finishAction(id: string, result: string, ok = true): Promise<string> {
+  const { data, error } = await supabase.from('actions').select('id, title, status').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('No request with that id. Get ids from approved_actions.');
+  if (data.status !== 'approved') throw new Error(`"${data.title}" is ${data.status}, not approved; only approved requests can be finished.`);
+  const { error: upErr } = await supabase
+    .from('actions')
+    .update({ status: ok ? 'done' : 'dismissed', result: result.slice(0, 2000), decided_at: new Date().toISOString() })
+    .eq('id', id);
+  if (upErr) throw new Error(upErr.message);
+  return ok ? `Done: "${data.title}".` : `Marked "${data.title}" as not done: ${result}`;
+}

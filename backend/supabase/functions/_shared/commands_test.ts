@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert';
-import { findForgetCommand as f } from './commands.ts';
+import { findAsks, findForgetCommand as f } from './commands.ts';
 
 Deno.test('forget this recording', () => {
   assertEquals(f('blah blah. Ezo, forget that.'), { scope: 'this' });
@@ -58,4 +58,17 @@ Deno.test('talking about recording is not an opt-out', () => {
     'We should record the podcast tomorrow.',
     'Recording studio is booked.',
   ]) assertEquals(f(said), null, said);
+});
+
+
+Deno.test('findAsks: picks up requests after the wake word', () => {
+  assertEquals(findAsks('Nice meeting you. Hey Ezo, can you send a follow-up email to all the founders I met today? Thanks.'),
+    ['send a follow-up email to all the founders I met today']);
+  assertEquals(findAsks('Okay Ezo book me a hotel in the Bay Area for Friday.'), ['book me a hotel in the Bay Area for Friday']);
+});
+
+Deno.test('findAsks: skips forget commands, short fragments and plain mentions', () => {
+  assertEquals(findAsks('Ezo, forget that.'), []);
+  assertEquals(findAsks('Ezo, okay.'), []);
+  assertEquals(findAsks('I told him about my band. It records everything.'), []);
 });

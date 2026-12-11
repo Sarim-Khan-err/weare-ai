@@ -9,7 +9,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { calendarContext, fixWeekday } from '../_shared/calendar.ts';
-import { findForgetCommand } from '../_shared/commands.ts';
+import { findAsks, findForgetCommand } from '../_shared/commands.ts';
 import { keepGrounded } from '../_shared/grounding.ts';
 import { topPeople } from '../_shared/vocab.ts';
 import { cors, embed, generate, json, listen, scriptOf, transcribe, voiceSample, type Heard, type VoiceSample } from '../_shared/ai.ts';
@@ -150,6 +150,27 @@ Deno.serve(async (req) => {
       if (memErr) throw new Error(`Saving memories failed: ${memErr.message}`);
     }
 
+    // Requests to Ezo ("Hey Ezo, email the founders I met today") become proposed actions,
+    // approved on the phone. Only the owner's own words count; TV and other people can't trigger one.
+    const ownerWords = heard ? heard.utterances.filter((u) => /^me$/i.test(u.speaker)).map((u) => u.text).join('. ') : transcript;
+    let proposed: string[] = [];
+    const asks = heard?.scene.kind === 'media' && !ownerTalking ? [] : findAsks(ownerWords);
+    await admin.from('actions').delete().eq('segment_id', seg.id).eq('status', 'proposed');
+    if (asks.length) {
+      try {
+        const drafts = await draftActions(admin, userId, asks, transcript, seg.started_at);
+        if (drafts.length) {
+          const { error: actErr } = await admin.from('actions').insert(
+            drafts.map((d) => ({ user_id: userId, segment_id: seg.id, kind: d.kind, title: d.title, said: d.said, draft: d.draft })),
+          );
+          if (actErr) console.warn('saving actions failed', seg.id, actErr.message);
+          else proposed = drafts.map((d) => d.title);
+        }
+      } catch (e) {
+        console.warn('drafting actions failed', seg.id, e instanceof Error ? e.message : e);
+      }
+    }
+
     // 4. Keep text, delete audio.
     if (seg.audio_path) await admin.storage.from('audio').remove([seg.audio_path]);
     await admin
@@ -162,7 +183,7 @@ Deno.serve(async (req) => {
       })
       .eq('id', seg.id);
 
-    return json({ ok: true, items: extracted.items.length });
+    return json({ ok: true, items: extracted.items.length, actions: proposed });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error('process-segment', segmentId, message);
@@ -364,4 +385,82 @@ async function loadVocab(admin: any, userId: string): Promise<string[]> {
     console.warn('vocab load failed', e instanceof Error ? e.message : e);
     return []; // never block listening on this
   }
+}
+
+type Draft = { kind: string; title: string; said: string; draft: Record<string, unknown> };
+const ACTION_KINDS = new Set(['email', 'message', 'calendar', 'task', 'computer', 'other']);
+
+/**
+ * Turn the owner's spoken requests into drafts they can approve. Uses today's people (with what was
+ * said about them) so "email the founders I met today" can name them. Never sends anything itself.
+ */
+async function draftActions(
+  // deno-lint-ignore no-explicit-any
+  admin: any, userId: string, asks: string[], transcript: string, startedAt: string,
+): Promise<Draft[]> {
+  const dayStart = new Date(Date.parse(startedAt) - 18 * 3600_000).toISOString();
+  const { data: people } = await admin.from('memories').select('title, details').eq('user_id', userId)
+    .eq('kind', 'person').gte('created_at', dayStart).limit(30);
+  const met = (people ?? []).map((p: { title: string; details: string | null }) => `- ${p.title}${p.details ? `: ${p.details}` : ''}`).join('\n');
+
+  const prompt = `The owner asked their assistant Ezo to do things. Draft each request so the owner can approve it with one tap.
+Recording started at ${startedAt}.
+People the owner met or talked about in the last day:
+${met || '(none recorded)'}
+
+Requests (owner's exact words):
+${asks.map((a, i) => `${i + 1}. ${a}`).join('\n')}
+
+Conversation around them:
+"""${transcript.slice(0, 6000)}"""
+
+For each request return:
+- kind: email | message | calendar | task | computer (something to do on their laptop or a website, for their
+  coding agent) | other.
+- title: one short line for the approval card ("Email Sara and Omar a follow-up").
+- said: the request, copied from the list above.
+- to: names (and emails if they were said) of who it goes to, or [].
+- subject, body: for email/message, a short, warm, specific draft in the owner's voice, using what was said.
+  Never invent facts, prices or promises. Sign off with no name.
+- when: ISO time for calendar items if a time was said, else null. where: place if said.
+- steps: for computer/other, 1-4 plain steps the agent should take.
+Skip a request only if it is not something to do. Never invent recipients who were not mentioned.`;
+
+  const text = await generate({
+    prompt,
+    system: 'Reply with JSON only: {"actions": [{"kind": string, "title": string, "said": string, "to": [string], "subject": string, "body": string, "when": string|null, "where": string, "steps": [string]}]}.',
+    schema: {
+      type: 'OBJECT',
+      properties: {
+        actions: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              kind: { type: 'STRING', enum: [...ACTION_KINDS] }, title: { type: 'STRING' }, said: { type: 'STRING' },
+              to: { type: 'ARRAY', items: { type: 'STRING' } }, subject: { type: 'STRING' }, body: { type: 'STRING' },
+              when: { type: 'STRING', nullable: true }, where: { type: 'STRING' }, steps: { type: 'ARRAY', items: { type: 'STRING' } },
+            },
+            required: ['kind', 'title', 'said'],
+          },
+        },
+      },
+      required: ['actions'],
+    },
+  });
+  const parsed = JSON.parse(text) as { actions?: Record<string, unknown>[] };
+  return (parsed.actions ?? [])
+    .filter((a) => ACTION_KINDS.has(String(a.kind)) && typeof a.title === 'string' && a.title.trim())
+    .slice(0, 5)
+    .map((a) => ({
+      kind: String(a.kind),
+      title: String(a.title).trim(),
+      said: String(a.said ?? '').trim() || asks[0],
+      draft: {
+        to: Array.isArray(a.to) ? a.to : [],
+        subject: a.subject ?? '', body: a.body ?? '',
+        when: a.when && !isNaN(Date.parse(String(a.when))) ? a.when : null,
+        where: a.where ?? '', steps: Array.isArray(a.steps) ? a.steps : [],
+      },
+    }));
 }

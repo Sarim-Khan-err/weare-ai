@@ -65,6 +65,20 @@ async function run() {
   }
 }
 
+/** A request to Ezo is waiting for approval: show it now, tapping opens Today where the Approve card is. */
+export async function notifyActions(titles: string[]): Promise<void> {
+  if (Platform.OS === 'web' || !titles.length) return;
+  if (!(await ready())) return;
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: titles.length === 1 ? 'Approve?' : `${titles.length} things to approve`,
+      body: titles.join(' · '),
+      data: { screen: 'today' },
+    },
+    trigger: null,
+  });
+}
+
 /** Safe to call often: one sync at a time, never throws. */
 export function syncReminders(): Promise<void> {
   if (Platform.OS === 'web') return Promise.resolve();

@@ -63,3 +63,22 @@ export function findForgetCommand(transcript: string): ForgetCommand | null {
   }
   return findOptOut(transcript) ? { scope: 'this' } : null;
 }
+
+/**
+ * Requests to Ezo ("Hey Ezo, email the founders I met today"), found without an AI call.
+ * Returns each request's words after the wake word, up to the end of its sentence. Forget commands
+ * and very short fragments are skipped. The caller turns these into proposed actions that the owner
+ * approves on the phone; nothing is done from here.
+ */
+export function findAsks(transcript: string): string[] {
+  const t = transcript.replace(/[“”"]/g, ' ').replace(/\s+/g, ' ');
+  const re = new RegExp(`${WAKE}\\s*([^.?!]{6,200})`, 'gi');
+  const out: string[] = [];
+  for (const m of t.matchAll(re)) {
+    const ask = m[1].trim().replace(/^(?:please|can you|could you|would you|will you)\s+/i, '').trim();
+    if (ask.split(/\s+/).length < 3) continue;
+    if (new RegExp(`^(?:[^.?!]{0,60}?)${FORGET}`, 'i').test(ask)) continue;
+    if (!out.some((x) => x.toLowerCase() === ask.toLowerCase())) out.push(ask);
+  }
+  return out.slice(0, 5);
+}
