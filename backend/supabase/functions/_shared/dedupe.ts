@@ -20,6 +20,15 @@ export function textSimilarity(a: string, b: string): number {
   return 1 - editDistance(x, y) / Math.max(x.length, y.length);
 }
 
+const STOP = new Set(['to', 'the', 'a', 'an', 'for', 'of', 'and', 'my', 'about', 'on', 'with']);
+
+/** Share of words in common, ignoring order and small words. */
+export function wordOverlap(a: string, b: string): number {
+  const w = (t: string) => new Set(norm(t).split(' ').filter((x) => x && !STOP.has(x)));
+  const x = w(a), y = w(b);
+  return [...x].filter((v) => y.has(v)).length / Math.max(1, x.size, y.size);
+}
+
 export function cosine(a: number[], b: number[]): number {
   let dot = 0, na = 0, nb = 0;
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
@@ -44,7 +53,8 @@ function closeDates(a?: string | null, b?: string | null): boolean {
 export function sameTask(next: TaskLike, prev: TaskLike): boolean {
   if (!closeDates(next.due_at, prev.due_at)) return false;
   const verb = (t: string) => norm(t).split(' ')[0];
-  if (verb(next.title) === verb(prev.title) && textSimilarity(next.title, prev.title) >= 0.78) return true;
+  if (verb(next.title) === verb(prev.title) &&
+    (textSimilarity(next.title, prev.title) >= 0.78 || wordOverlap(next.title, prev.title) >= 0.75)) return true;
   return !!(next.embedding && prev.embedding && cosine(next.embedding, prev.embedding) >= 0.93);
 }
 

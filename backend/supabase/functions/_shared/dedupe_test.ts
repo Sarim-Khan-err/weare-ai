@@ -6,6 +6,7 @@ const t = (title: string, due_at: string | null = '2026-12-10T09:00:00Z') => ({ 
 Deno.test('misheard names are the same task', () => {
   assertEquals(sameTask(t('Call Pilal'), t('Call Bilal')), true);
   assertEquals(sameTask(t('Send pitch tech to Ahmad'), t('Send pitch deck to Ahmed')), true);
+  assertEquals(sameTask(t('Send Ahmed pitch deck'), t('Send pitch deck to Ahmed')), true);
 });
 
 Deno.test('different people or work are different tasks', () => {
