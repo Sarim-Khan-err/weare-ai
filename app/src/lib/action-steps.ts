@@ -62,9 +62,17 @@ const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
  * for an address the owner used for that name before ("Sara" → sara@x.com). Unknown names stay as words
  * so the owner sees who still needs an address.
  */
-export function recipientLine(draft: ActionDraft | undefined, contacts: Record<string, string>): string {
-  return (draft?.to ?? [])
-    .map((t) => t.match(EMAIL)?.[0] ?? contacts[t.trim().toLowerCase()] ?? t.trim())
+export function recipientLine(
+  a: Pick<ProposedAction, 'title' | 'said' | 'draft'>,
+  contacts: Record<string, string>,
+  ownEmail?: string | null,
+): string {
+  const self = (t: string) => /^(me|myself|yourself|owner)$/i.test(t.trim());
+  let to = a.draft?.to ?? [];
+  // "Email me …": the draft names no one, so it goes to the owner.
+  if (!to.length && ownEmail && /\b(me|myself|yourself)\b/i.test(`${a.said} ${a.title}`)) to = [ownEmail];
+  return to
+    .map((t) => (self(t) && ownEmail ? ownEmail : t.match(EMAIL)?.[0] ?? contacts[t.trim().toLowerCase()] ?? t.trim()))
     .filter(Boolean)
     .join(', ');
 }

@@ -22,7 +22,15 @@ test('preview shows the draft or the steps', () => {
 const contacts = { sara: 'sara@acme.com' };
 
 test('recipients: addresses heard, then remembered names, else the name stays', () => {
-  assert.equal(recipientLine({ to: ['Sara', 'Hamza', 'Ali <ali@x.io>'] }, contacts), 'sara@acme.com, Hamza, ali@x.io');
+  const a = (to: string[], said = 'email them') => ({ title: 'Email', said, draft: { to } });
+  assert.equal(recipientLine(a(['Sara', 'Hamza', 'Ali <ali@x.io>']), contacts), 'sara@acme.com, Hamza, ali@x.io');
+});
+
+test('"email me" goes to the owner', () => {
+  const me = 'owner@gmail.com';
+  assert.equal(recipientLine({ title: 'Email yourself a test', said: 'email me a test saying hello', draft: { to: [] } }, {}, me), me);
+  assert.equal(recipientLine({ title: 'Email', said: 'email Sara and me', draft: { to: ['Sara', 'me'] } }, contacts, me), `sara@acme.com, ${me}`);
+  assert.equal(recipientLine({ title: 'Email Sara', said: 'email Sara', draft: { to: [] } }, {}, me), '');
 });
 
 test('recipients are complete only when every part is an address', () => {

@@ -28,10 +28,10 @@ export function ActionsCard() {
       Promise.all([loadProposed(), loadContacts().catch(() => ({}))])
         .then(([list, contacts]) => {
           setActions(list);
-          setTo(Object.fromEntries(list.filter((a) => a.kind === 'email').map((a) => [a.id, recipientLine(a.draft, contacts)])));
+          setTo(Object.fromEntries(list.filter((a) => a.kind === 'email').map((a) => [a.id, recipientLine(a, contacts, session?.user.email)])));
         })
         .catch(() => setActions([]));
-    }, []),
+    }, [session?.user.email]),
   );
 
   if (!actions.length) return null;
