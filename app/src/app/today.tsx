@@ -26,6 +26,7 @@ import {
   listDays,
   loadDay,
   loadUpcoming,
+  moveTasks,
   setDone,
   type UpcomingTask,
   type DayEntry,
@@ -38,7 +39,7 @@ export default function Today() {
   const [segments, setSegments] = useState<DaySegment[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [upcoming, setUpcoming] = useState<UpcomingTask[]>([]);
+  const [upcoming, setUpcoming] = useState<(UpcomingTask & { twins: string[] })[]>([]);
   const isToday = dayKey(day) === dayKey(new Date());
 
   const refresh = useCallback(async () => {
@@ -127,7 +128,18 @@ export default function Today() {
   };
   const toggle = (id: string, done: boolean) => {
     patchDone(id, done);
-    setDone(id, done).then(syncReminders, () => patchDone(id, !done));
+    const twins = upcoming.find((t) => t.id === id)?.twins ?? [];
+    Promise.all([id, ...twins].map((x) => setDone(x, done))).then(syncReminders, () => patchDone(id, !done));
+  };
+  /** Overdue tasks to this evening (or an hour from now, if it's already evening). */
+  const moveOverdue = (ids: string[]) => {
+    const t = new Date();
+    t.setHours(18, 0, 0, 0);
+    if (t.getTime() < Date.now() + 30 * 60_000) t.setTime(Date.now() + 60 * 60_000);
+    const due = t.toISOString();
+    const all = upcoming.filter((u) => ids.includes(u.id)).flatMap((u) => [u.id, ...u.twins]);
+    setUpcoming((list) => list.map((u) => (ids.includes(u.id) ? { ...u, due_at: due } : u)));
+    moveTasks(all, due).then(syncReminders, () => refresh());
   };
 
   const memories = segments.flatMap((s) => s.memories);
@@ -181,7 +193,7 @@ export default function Today() {
 
           <LooseEndsCard memories={memories} onToggle={toggle} />
 
-          {isToday && <Upcoming tasks={upcoming} onToggle={toggle} />}
+          {isToday && <Upcoming tasks={upcoming} onToggle={toggle} onMoveOverdue={moveOverdue} />}
 
           {!error && segments.length === 0 && (
             <Text style={s.empty}>
@@ -267,27 +279,55 @@ function VoiceNudge() {
 }
 
 /** Tasks due soon from any day, soonest first, so "by Friday" said on Tuesday isn't lost under Tuesday. */
-function Upcoming({ tasks, onToggle }: { tasks: UpcomingTask[]; onToggle: (id: string, done: boolean) => void }) {
+function Upcoming({
+  tasks, onToggle, onMoveOverdue,
+}: { tasks: UpcomingTask[]; onToggle: (id: string, done: boolean) => void; onMoveOverdue: (ids: string[]) => void }) {
+  const [showAll, setShowAll] = useState(false);
   if (!tasks.length) return null;
+  const overdue = tasks.filter((t) => !t.done && dueLabel(new Date(t.due_at)).overdue);
+  const next = tasks.filter((t) => !overdue.includes(t));
+  const SHOWN = 3;
+  const visible = showAll ? overdue : overdue.slice(0, SHOWN);
+  const row = (t: UpcomingTask) => {
+    const due = dueLabel(new Date(t.due_at));
+    return (
+      <Pressable
+        key={t.id}
+        onPress={() => onToggle(t.id, !t.done)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: t.done }}
+        hitSlop={6}
+        style={s.line}>
+        <View style={[s.checkbox, t.done && s.checkboxOn]}>{t.done && <Text style={s.check}>✓</Text>}</View>
+        <Text style={[s.lineText, t.done && s.lineDone]}>{t.title}</Text>
+        <Text style={[s.due, due.overdue && !t.done && s.overdue]}>{due.overdue ? due.text.replace(/^Overdue · /, '') : due.text}</Text>
+      </Pressable>
+    );
+  };
   return (
     <Glass strong radius={24} style={s.card}>
-      <Text style={s.upcomingTitle}>UPCOMING</Text>
-      {tasks.map((t) => {
-        const due = dueLabel(new Date(t.due_at));
-        return (
-          <Pressable
-            key={t.id}
-            onPress={() => onToggle(t.id, !t.done)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: t.done }}
-            hitSlop={6}
-            style={s.line}>
-            <View style={[s.checkbox, t.done && s.checkboxOn]}>{t.done && <Text style={s.check}>✓</Text>}</View>
-            <Text style={[s.lineText, t.done && s.lineDone]}>{t.title}</Text>
-            <Text style={[s.due, due.overdue && !t.done && s.overdue]}>{due.text}</Text>
-          </Pressable>
-        );
-      })}
+      {overdue.length > 0 && (
+        <>
+          <View style={s.groupHead}>
+            <Text style={[s.upcomingTitle, s.overdueTitle]}>OVERDUE · {overdue.length}</Text>
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => onMoveOverdue(overdue.map((t) => t.id))}>
+              <Text style={s.groupAction}>Move to today</Text>
+            </Pressable>
+          </View>
+          {visible.map(row)}
+          {overdue.length > SHOWN && (
+            <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setShowAll((v) => !v)}>
+              <Text style={s.more}>{showAll ? 'Show less' : `Show ${overdue.length - SHOWN} more`}</Text>
+            </Pressable>
+          )}
+        </>
+      )}
+      {next.length > 0 && (
+        <>
+          <Text style={[s.upcomingTitle, overdue.length > 0 && s.groupGap]}>UPCOMING</Text>
+          {next.map(row)}
+        </>
+      )}
     </Glass>
   );
 }
@@ -553,6 +593,11 @@ const s = StyleSheet.create({
   looseHead: { color: W.text, fontSize: 13, fontWeight: '600', marginTop: 2 },
   upcomingTitle: { color: W.muted, fontFamily: W.mono, fontSize: 10, letterSpacing: 2 },
   overdue: { color: W.danger },
+  overdueTitle: { color: W.danger },
+  groupHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  groupAction: { color: W.accent, fontSize: 13, fontWeight: '600' },
+  groupGap: { marginTop: 8 },
+  more: { color: W.muted, fontSize: 13, paddingLeft: 36 },
   check: { color: W.onAccent, fontSize: 12, fontWeight: '700', lineHeight: 14 },
   lineDone: { color: W.muted, textDecorationLine: 'line-through' },
   due: { color: W.accent, fontFamily: W.mono, fontSize: 11 },

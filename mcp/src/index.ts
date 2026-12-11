@@ -177,10 +177,13 @@ try {
   } else if (command === 'whoami') {
     const { data } = await supabase.auth.getUser();
     console.error(data.user ? `Signed in as ${data.user.email}` : 'Not signed in.');
+  } else if (command === 'helper') {
+    const { helper } = await import('./helper.ts');
+    await helper(process.argv.includes('--once'));
   } else if (!command) {
     await serve();
   } else {
-    console.error(`Unknown command "${command}". Use: login | logout | whoami | (no command to serve)`);
+    console.error(`Unknown command "${command}". Use: login | logout | whoami | helper | (no command to serve)`);
     process.exitCode = 1;
   }
 } catch (e) {

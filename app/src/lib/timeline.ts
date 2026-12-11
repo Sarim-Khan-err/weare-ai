@@ -62,6 +62,13 @@ export async function setDone(memoryId: string, done: boolean) {
   if (error) throw error;
 }
 
+/** Move tasks to a new due time (e.g. overdue ones to this evening). */
+export async function moveTasks(ids: string[], dueAt: string) {
+  if (!ids.length) return;
+  const { error } = await supabase.from('memories').update({ due_at: dueAt }).in('id', ids);
+  if (error) throw error;
+}
+
 export type DayEntry = { key: string; date: Date; moments: number };
 
 /** Days that have moments, newest first, with how many moments each has (last 90 days). */

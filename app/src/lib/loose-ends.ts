@@ -42,12 +42,24 @@ export function withWho(title: string, who?: string | null): string {
 }
 
 /** Same task said twice (or re-captured) shows once: same title, same due day. */
-export function dedupeUpcoming<T extends { title: string; due_at: string }>(tasks: T[]): T[] {
-  const kept: T[] = [];
+export function dedupeUpcoming<T extends { title: string; due_at: string; id?: string }>(tasks: T[]): (T & { twins: string[] })[] {
+  const kept: (T & { twins: string[] })[] = [];
   for (const t of tasks) {
-    if (!kept.some((k) => sameTask(k, t))) kept.push(t);
+    const first = kept.find((k) => sameTask(k, t));
+    if (!first) kept.push({ ...t, twins: [] });
+    else if (t.id) first.twins.push(t.id); // ticking the one shown ticks its repeats too
   }
   return kept;
+}
+
+const STOP = new Set(['to', 'the', 'a', 'an', 'for', 'of', 'and', 'my', 'about', 'on', 'with']);
+const words = (t: string) => new Set(norm(t).split(' ').filter((w) => w && !STOP.has(w)));
+
+/** Share of words in common, ignoring order and small words ("send Ahmed pitch deck" ~ "send pitch deck to Ahmed"). */
+function wordOverlap(a: string, b: string): number {
+  const x = words(a), y = words(b);
+  const both = [...x].filter((w) => y.has(w)).length;
+  return both / Math.max(1, Math.max(x.size, y.size));
 }
 
 const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -70,5 +82,5 @@ export function sameTask(a: { title: string; due_at: string }, b: { title: strin
   if (Math.abs(Date.parse(a.due_at) - Date.parse(b.due_at)) > 3 * 86_400_000) return false;
   const x = norm(a.title), y = norm(b.title);
   if (!x || !y || x.split(' ')[0] !== y.split(' ')[0]) return false;
-  return 1 - editDistance(x, y) / Math.max(x.length, y.length) >= 0.78;
+  return 1 - editDistance(x, y) / Math.max(x.length, y.length) >= 0.78 || wordOverlap(x, y) >= 0.75;
 }

@@ -10,8 +10,18 @@ export type ProposedAction = {
   said: string;
   draft: ActionDraft;
   status: 'proposed' | 'approved' | 'done' | 'dismissed';
+  result?: string | null;
   created_at: string;
 };
+
+const LAPTOP = new Set(['computer', 'other']);
+
+/** Where a request stands on the card: waiting for a tap, with the laptop, or finished there. */
+export function stage(a: Pick<ProposedAction, 'kind' | 'status'>): 'decide' | 'working' | 'finished' | 'failed' {
+  if (a.status === 'proposed') return 'decide';
+  if (a.status === 'approved') return 'working';
+  return LAPTOP.has(a.kind) && a.status === 'dismissed' ? 'failed' : 'finished';
+}
 
 /**
  * What approving does on the phone. Email and messages open the phone's own composer, filled in,

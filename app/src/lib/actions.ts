@@ -3,16 +3,31 @@ import type { ProposedAction } from '@/lib/action-steps';
 
 export * from '@/lib/action-steps';
 
-/** Requests Dot heard ("Hey Dot, …") that wait for the owner's tap, newest first. */
+/**
+ * Requests for the card, newest first: waiting for the owner's tap, being done on their laptop, and laptop
+ * results from the last two days they haven't tapped OK on.
+ */
 export async function loadProposed(): Promise<ProposedAction[]> {
+  const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
   const { data, error } = await supabase
     .from('actions')
-    .select('id, kind, title, said, draft, status, created_at')
-    .eq('status', 'proposed')
+    .select('id, kind, title, said, draft, status, result, created_at')
+    .or(`status.in.(proposed,approved),and(kind.in.(computer,other),status.in.(done,dismissed),seen_at.is.null,decided_at.gte.${since})`)
     .order('created_at', { ascending: false })
-    .limit(10);
+    .limit(12);
   if (error) throw error;
   return (data ?? []) as ProposedAction[];
+}
+
+/** The owner read a laptop result. */
+export async function markSeen(id: string) {
+  await supabase.from('actions').update({ seen_at: new Date().toISOString() }).eq('id', id);
+}
+
+/** Hand a failed laptop request back to the helper. */
+export async function retry(id: string) {
+  const { error } = await supabase.from('actions').update({ status: 'approved', result: null, decided_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw error;
 }
 
 export async function decide(id: string, status: 'approved' | 'done' | 'dismissed') {

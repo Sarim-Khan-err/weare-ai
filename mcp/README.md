@@ -41,6 +41,23 @@ Other clients: run the same `node ... src/index.ts` command as a stdio server.
 
 The session is stored in `~/.weare/session.json` (your home folder). `npm run logout` deletes it.
 
+## Laptop helper: "Hey Dot, do this on my laptop"
+
+Requests you approve on the phone for your computer ("update the pricing table on my site", "find three
+flights to Dubai under $300 next week") are carried out by Claude Code on this laptop:
+
+```bash
+npm run helper            # keeps running; checks every 20 seconds
+npm run helper -- --once  # does what is waiting, then stops
+```
+
+- It works only inside one folder, `~/Dot` by default (set `DOT_WORKDIR` to your project).
+- Tools: read, edit and write files there, and search or read the web. No shell commands, so it cannot
+  install, delete outside that folder or run programs. Widen with `DOT_HELPER_TOOLS` if you want to.
+- It never sends, buys, pays or signs up; it says what you need to do instead.
+- The phone shows "Working on it…", then the result, with **Try again** if it failed.
+- Needs Claude Code installed and signed in (`claude`, then `/login`).
+
 ## Development
 
 ```bash

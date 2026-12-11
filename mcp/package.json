@@ -8,6 +8,7 @@
     "login": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/index.ts login",
     "whoami": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/index.ts whoami",
     "typecheck": "tsc --noEmit",
+    "helper": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/index.ts helper",
     "logout": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/index.ts logout",
     "smoke": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/smoke.ts"
   },

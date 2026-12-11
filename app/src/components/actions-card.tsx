@@ -1,12 +1,12 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Glass } from '@/components/glass';
 import { W } from '@/constants/weare';
 import { addToCalendar } from '@/lib/add-to-calendar';
 import {
-  addEvent, decide, learnedContacts, loadContacts, loadProposed, parseRecipients, phoneStep, preview, recipientLine,
+  addEvent, decide, markSeen, retry, stage, learnedContacts, loadContacts, loadProposed, parseRecipients, phoneStep, preview, recipientLine,
   rememberContacts, sendEmail, type ProposedAction,
 } from '@/lib/actions';
 import { useAuth } from '@/lib/auth';
@@ -44,6 +44,16 @@ export function ActionsCard() {
         .catch(() => setActions([]));
     }, [ownEmail]),
   );
+
+  // Laptop work finishes on its own: check back while anything is running.
+  const running = actions.some((a) => a.status === 'approved');
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => {
+      loadProposed().then((fresh) => setActions((all) => all.map((a) => fresh.find((f) => f.id === a.id) ?? a))).catch(() => {});
+    }, 15_000);
+    return () => clearInterval(t);
+  }, [running]);
 
   if (!actions.length) return null;
 
@@ -118,12 +128,41 @@ export function ActionsCard() {
 
   return (
     <Glass strong radius={24} style={s.card}>
-      <Text style={s.label}>DOT CAN DO</Text>
+      <Text style={s.label}>DOT</Text>
       {actions.map((a, i) => {
         const more = a.kind === 'email' || a.kind === 'message' ? '' : preview(a);
         const n = notes[a.id];
         const field = a.kind === 'email' ? 'To' : a.kind === 'calendar' ? 'With' : null;
         const done = n?.tone === 'ok';
+        const st = stage(a);
+        if (st !== 'decide') {
+          return (
+            <View key={a.id} style={[s.item, i > 0 && s.divider]}>
+              <Text style={s.kind}>{KIND_LABEL[a.kind] ?? 'REQUEST'}</Text>
+              <Text style={s.title}>{a.title}</Text>
+              {st === 'working' ? (
+                <View style={s.workingRow}>
+                  <ActivityIndicator color={W.accent} size="small" />
+                  <Text style={s.preview}>{a.result || 'Waiting for your laptop. Start the Dot helper, or ask Claude Code to “check Dot”.'}</Text>
+                </View>
+              ) : (
+                <Text style={[s.note, st === 'failed' ? s.noteAsk : s.noteOk]}>{st === 'finished' ? '✓ ' : ''}{a.result || 'Done.'}</Text>
+              )}
+              {st !== 'working' && (
+                <View style={s.row}>
+                  {st === 'failed' && (
+                    <Pressable accessibilityRole="button" onPress={() => retry(a.id).then(() => setActions((all) => all.map((x) => x.id === a.id ? { ...x, status: 'approved', result: null } : x)))} style={[s.btn, s.approve]}>
+                      <Text style={s.approveText}>Try again</Text>
+                    </Pressable>
+                  )}
+                  <Pressable accessibilityRole="button" onPress={() => { markSeen(a.id); setActions((all) => all.filter((x) => x.id !== a.id)); }} style={s.btn}>
+                    <Text style={s.dismissText}>OK</Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          );
+        }
         return (
           <View key={a.id} style={[s.item, i > 0 && s.divider]}>
             <Text style={s.kind}>{KIND_LABEL[a.kind] ?? 'REQUEST'}</Text>
@@ -211,7 +250,8 @@ const s = StyleSheet.create({
     color: W.text, fontSize: 15, lineHeight: 21, backgroundColor: W.surface, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth,
     borderColor: W.line, padding: 12, minHeight: 64, textAlignVertical: 'top',
   },
-  preview: { color: W.text, fontSize: 14, lineHeight: 20 },
+  preview: { color: W.text, fontSize: 14, lineHeight: 20, flexShrink: 1 },
+  workingRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   note: { fontSize: 14, lineHeight: 20 },
   noteOk: { color: W.char },
   noteAsk: { color: W.danger },
