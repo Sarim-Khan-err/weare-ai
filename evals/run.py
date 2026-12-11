@@ -5,6 +5,7 @@ Edge Function, which saves nothing) and scores what Dot understood against known
   python evals/run.py                      # every scene, clean audio
   python evals/run.py --conditions all     # clean + noisy + far
   python evals/run.py --only meeting       # scenes whose id contains "meeting"
+  python evals/run.py --only forget,meeting # several, comma separated
   python evals/run.py --repeat 3           # run each case 3 times (AI answers vary; we want it right every time)
 
 Your own voice: put recordings in evals/audio/owner/ (see evals/RECORDING.md). Missing lines use a stand-in voice.
@@ -273,7 +274,8 @@ def main() -> None:
     spec = json.loads((ROOT / 'scenes.json').read_text(encoding='utf8'))
     voices = spec['voices']
     conds = list(CONDITIONS) if args.conditions == 'all' else args.conditions.split(',')
-    scenes = [s for s in spec['scenes'] if args.only in s['id']]
+    wanted = [w for w in args.only.split(',') if w]
+    scenes = [s for s in spec['scenes'] if not wanted or any(w in s['id'] for w in wanted)]
     sample, sample_real = owner_sample(voices)
     print(f"Owner voice: {'your recordings' if sample_real else 'stand-in voice (record yours: evals/RECORDING.md)'}")
 

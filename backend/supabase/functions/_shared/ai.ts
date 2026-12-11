@@ -4,7 +4,7 @@ import { vocabHint, whisperNames } from "./vocab.ts";
 // Shared AI + HTTP helpers for Dot AI edge functions.
 //
 // Secrets: GROQ_API_KEY, GEMINI_API_KEY.
-// Optional overrides (no redeploy needed): WHISPER_MODEL, GEMINI_MODEL, EMBED_MODEL, GROQ_LLM_MODEL.
+// Optional overrides (no redeploy needed): WHISPER_MODEL, GEMINI_MODELS, EMBED_MODEL, GROQ_LLM_MODELS, LLM_FIRST (groq|gemini).
 
 const WHISPER_MODEL = Deno.env.get('WHISPER_MODEL') ?? 'whisper-large-v3';
 // Gemini models to use, best first. Each has its OWN free-tier quota, so when one says "quota exceeded"
@@ -181,64 +181,69 @@ type GenerateOptions = {
   temperature?: number;
 };
 
+/** Which provider answers text first. Groq's free tier is generous, so Gemini's free quota is kept for listening. */
+const groqFirst = () => (Deno.env.get('LLM_FIRST') ?? 'groq') !== 'gemini';
+
 /**
- * Generate text (or JSON when `schema` is set). One quick Gemini try (skipped while it is
- * known to be busy), then a Groq chat model.
+ * Generate text (or JSON when `schema` is set). Groq first (rotating its models), then Gemini;
+ * set LLM_FIRST=gemini to swap the order.
  */
 export async function generate(opts: GenerateOptions): Promise<string> {
+  const [first, second] = groqFirst() ? [generateGroq, generateGemini] : [generateGemini, generateGroq];
   try {
-    return await generateGemini(opts);
+    return await first(opts);
   } catch (e) {
-    console.warn('gemini failed, falling back to groq:', e instanceof Error ? e.message : e);
-    return await generateGroq(opts);
+    console.warn('text model failed, trying the other provider:', e instanceof Error ? e.message : e);
+    return await second(opts);
   }
 }
 
 /**
- * Stream generated text as chunks. Gemini first; if it fails before sending anything
- * (overload, quota), fall back to a Groq stream. A failure mid-stream is thrown.
+ * Stream generated text as chunks. Groq first, then Gemini, falling back only if the first fails
+ * before sending anything. A failure mid-stream is thrown.
  */
 export async function* generateStream(opts: GenerateOptions): AsyncGenerator<string> {
-  let res: Response;
-  try {
-    ({ res } = await geminiCall(
-      ':streamGenerateContent?alt=sse',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...geminiAuth() },
-        body: JSON.stringify({
-          ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
-          contents: [{ parts: [{ text: opts.prompt }] }],
-          generationConfig: { temperature: opts.temperature ?? 0.2 },
-        }),
-      },
-      15000, // 3.6-flash thinks before its first token
-    ));
-    if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
-  } catch (e) {
-    console.warn('gemini stream failed, falling back to groq:', e instanceof Error ? e.message : e);
-    yield* groqStream(opts);
+  if (groqFirst()) {
+    let res: Response;
+    try {
+      res = await groqOpen(opts, true);
+    } catch (e) {
+      console.warn('groq stream failed, falling back to gemini:', e instanceof Error ? e.message : e);
+      yield* geminiStream(opts);
+      return;
+    }
+    yield* groqChunks(res);
     return;
   }
+  try {
+    yield* geminiStream(opts);
+  } catch (e) {
+    console.warn('gemini stream failed, falling back to groq:', e instanceof Error ? e.message : e);
+    yield* groqChunks(await groqOpen(opts, true));
+  }
+}
+
+async function* geminiStream(opts: GenerateOptions): AsyncGenerator<string> {
+  const { res } = await geminiCall(
+    ':streamGenerateContent?alt=sse',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...geminiAuth() },
+      body: JSON.stringify({
+        ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
+        contents: [{ parts: [{ text: opts.prompt }] }],
+        generationConfig: { temperature: opts.temperature ?? 0.2 },
+      }),
+    },
+    15000, // 3.6-flash thinks before its first token
+  );
   for await (const data of sseData(res)) {
     const text = JSON.parse(data).candidates?.[0]?.content?.parts?.[0]?.text;
     if (typeof text === 'string' && text) yield text;
   }
 }
 
-async function* groqStream({ prompt, system, temperature = 0.2 }: GenerateOptions): AsyncGenerator<string> {
-  const model = await pickGroqModel();
-  const res = await fetchRetry(`${GROQ}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...groqAuth() },
-    body: JSON.stringify({
-      model,
-      temperature,
-      stream: true,
-      messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: prompt }],
-    }),
-  });
-  if (!res.ok) throw new Error(`Groq ${model} ${res.status}: ${await res.text()}`);
+async function* groqChunks(res: Response): AsyncGenerator<string> {
   for await (const data of sseData(res)) {
     if (data === '[DONE]') return;
     const text = JSON.parse(data).choices?.[0]?.delta?.content;
@@ -305,36 +310,61 @@ export function logUsage(step: string, u: any, seconds?: number, model = GEMINI_
   }));
 }
 
-/** Preferred Groq chat models, best first. Groq retires names, so we pick from what the key can see. */
-const GROQ_PREFERRED = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant'];
-let groqModel: string | undefined; // cached for the life of the worker
+/** Groq chat models, best first. Each has its own free per-minute and per-day limits, so we rotate. */
+const GROQ_MODELS = (Deno.env.get('GROQ_LLM_MODELS') ?? Deno.env.get('GROQ_LLM_MODEL') ??
+  'openai/gpt-oss-120b,llama-3.3-70b-versatile,openai/gpt-oss-20b,meta-llama/llama-4-scout-17b-16e-instruct,llama-3.1-8b-instant')
+  .split(',').map((m) => m.trim()).filter(Boolean);
+const groqResting = new Map<string, number>();
 
-async function pickGroqModel(): Promise<string> {
-  if (groqModel) return groqModel;
-  const override = Deno.env.get('GROQ_LLM_MODEL');
-  if (override) return (groqModel = override);
-  const res = await fetchRetry(`${GROQ}/models`, { headers: groqAuth() });
-  if (!res.ok) throw new Error(`Groq models ${res.status}: ${await res.text()}`);
-  const ids: string[] = ((await res.json()).data ?? []).map((m: { id: string }) => m.id);
-  const chosen = GROQ_PREFERRED.find((id) => ids.includes(id)) ?? ids.find((id) => !/whisper|tts|guard|distil/i.test(id));
-  if (!chosen) throw new Error('No Groq chat model available');
-  return (groqModel = chosen);
+/** Rest a Groq model: until its retry-after when given (per-minute limits), else 1 hour for 429, 2 min otherwise. */
+function restGroq(model: string, status: number | string, retryAfter?: string | null) {
+  const secs = Number(retryAfter);
+  const ms = Number.isFinite(secs) && secs > 0 ? Math.min(secs * 1000 + 500, 60 * 60_000) : status === 429 ? 60 * 60_000 : 2 * 60_000;
+  groqResting.set(model, Date.now() + ms);
+  console.warn(`groq ${model} unavailable (${status}); skipping it for ${Math.round(ms / 1000)}s`);
 }
 
-async function generateGroq({ prompt, system, schema, temperature = 0.2 }: GenerateOptions): Promise<string> {
-  const model = await pickGroqModel();
-  const res = await fetchRetry(`${GROQ}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...groqAuth() },
-    body: JSON.stringify({
-      model,
-      temperature,
-      ...(schema ? { response_format: { type: 'json_object' } } : {}),
-      messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: prompt }],
-    }),
-  });
-  if (!res.ok) throw new Error(`Groq ${model} ${res.status}: ${await res.text()}`);
-  console.log('generated with groq model', model);
+/** Open a Groq chat completion with the first model that answers. */
+async function groqOpen({ prompt, system, schema, temperature = 0.2 }: GenerateOptions, stream = false): Promise<Response> {
+  const models = GROQ_MODELS.filter((m) => (groqResting.get(m) ?? 0) <= Date.now());
+  if (!models.length) throw new Error('Every Groq model is resting (rate limit)');
+  // Groq's JSON mode does not take a schema, so describe it in the system message.
+  const sys = [system, schema ? `Reply with only JSON matching this JSON schema:\n${JSON.stringify(schema)}` : '']
+    .filter(Boolean).join('\n\n');
+  let last = '';
+  for (const model of models) {
+    try {
+      const res = await fetchRetry(`${GROQ}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...groqAuth() },
+        body: JSON.stringify({
+          model,
+          temperature,
+          ...(stream ? { stream: true } : {}),
+          ...(schema ? { response_format: { type: 'json_object' } } : {}),
+          messages: [...(sys ? [{ role: 'system', content: sys }] : []), { role: 'user', content: prompt }],
+        }),
+      }, 1, 20000);
+      if (res.ok) {
+        console.log('generated with groq model', model);
+        return res;
+      }
+      last = `Groq ${model} ${res.status}: ${(await res.text()).slice(0, 200)}`;
+      if (TEMPORARY.includes(res.status) || res.status === 404 || res.status === 413) {
+        restGroq(model, res.status, res.headers.get('retry-after'));
+      } else if (res.status !== 400) throw new Error(last); // 400 can be one model rejecting JSON mode: try the next
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.startsWith('Groq ')) throw e;
+      restGroq(model, msg.startsWith('Timed out') ? 'timeout' : 'network');
+      last = `Groq ${model}: ${msg}`;
+    }
+  }
+  throw new Error(last || 'Groq unavailable');
+}
+
+async function generateGroq(opts: GenerateOptions): Promise<string> {
+  const res = await groqOpen(opts);
   const text = (await res.json()).choices?.[0]?.message?.content;
   if (typeof text !== 'string') throw new Error('Groq returned no text');
   return text;
