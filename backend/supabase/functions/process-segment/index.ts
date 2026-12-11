@@ -164,7 +164,10 @@ Deno.serve(async (req) => {
 
     // Requests to Dot ("Hey Dot, email the founders I met today") become proposed actions,
     // approved on the phone. Only the owner's own words count; TV and other people can't trigger one.
-    const ownerWords = heard ? heard.utterances.filter((u) => /^me$/i.test(u.speaker)).map((u) => u.text).join('. ') : transcript;
+    // With a voice sample the owner's lines are "Me", and only those count. Without one we can't tell
+    // voices apart, so the whole (already TV-free) transcript is used.
+    const meLines = heard?.utterances.filter((u) => /^me$/i.test(u.speaker)) ?? [];
+    const ownerWords = meLines.length ? meLines.map((u) => u.text).join('. ') : heard ? heard.utterances.map((u) => u.text).join('. ') : transcript;
     let proposed: string[] = [];
     const asks = heard?.scene.kind === 'media' && !ownerTalking ? [] : findAsks(ownerWords);
     await admin.from('actions').delete().eq('segment_id', seg.id).eq('status', 'proposed');
