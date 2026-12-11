@@ -17,9 +17,11 @@ A personal AI memory. It listens through your day, remembers conversations, idea
 | Tab | What it does |
 |---|---|
 | **Capture** | Record a moment. Three modes in Settings: Session (tap on/off), Hold to talk, Always on (Android: listens in the background with a notification, keeps only speech, drops silence on the phone) |
-| **Today** | The day as a timeline: summary of the day, each moment with tasks (tick off), ideas, people and who said what. ☰ browses previous days |
-| **Ask** | Chat with your memory, by text or voice. Streamed, cited answers; chat history in the ☰ sidebar |
-| **Settings** | Capture mode, **Forget the last 15 min / 1 h / 2 h**, account, sign out |
+| **Today** | The day as a timeline: summary, each moment with tasks, ideas, people and who said what. **Dot** card: "Hey Dot" requests to approve (email sent from your Gmail, meeting added to Google Calendar with invites and a Meet link, laptop work handed to Claude Code). Overdue / Upcoming with *Move to today*. **Dot learned**: facts about you to keep or remove. ☰ browses previous days |
+| **Ask** | Chat with your memory, by text or voice. Streamed, cited answers that know your facts. Type a request ("email Sara the deck", "set a meeting with Ali Friday 3pm", "remind me to call mum at 6") and Dot drafts it right there |
+| **Settings** | Capture mode, Google connection, what Dot knows about you, your voice sample, **Forget the last 15 min / 1 h / 2 h**, account |
+
+Every morning at 8:00 a notification sums up the day ahead: what's due, what's overdue, what others owe you.
 
 UX rule: every interaction works the way people already know from apps like Claude/ChatGPT. Keep it simple.
 
@@ -39,10 +41,15 @@ mic → recording → Supabase Storage (private) → `process-segment`: Whisper 
 | `transcribe` | Spoken question → text (audio never stored) |
 | `digest` | Journal-style summary of one day, saved in `digests` |
 | `backfill-embeddings` | Fills in search vectors skipped while the AI provider was busy; the app calls it on start |
+| `send-email` | Sends an approved email draft from the owner's Gmail (`gmail.send`) |
+| `add-event` | Puts an approved meeting on the owner's Google Calendar, invites guests, adds a Meet link |
+| `eval` | The test harness: runs a scripted scene through the real pipeline and returns what Dot understood, saving nothing (see `evals/`) |
 
 All functions act as the signed-in user (row-level security), except `process-segment`, which verifies ownership and uses the service role.
 
-AI resilience (in `_shared/ai.ts`): Gemini gets one quick try; if it's busy, Groq is used and Gemini is skipped for 5 minutes. Model names can be overridden with secrets (`GEMINI_MODEL`, `EMBED_MODEL`, `WHISPER_MODEL`, `GROQ_LLM_MODEL`) without redeploying.
+AI on free tiers (in `_shared/ai.ts`): Gemini listens (speakers, your voice, TV, side conversations), rotating across several models and resting any that hit a limit. Text work (extraction, drafts, Ask) goes to Groq first, also rotating models, with Gemini as backup. Override with secrets (`GEMINI_MODELS`, `GROQ_LLM_MODELS`, `LLM_FIRST`, `EMBED_MODEL`, `WHISPER_MODEL`) without redeploying.
+
+Laptop work: `cd mcp && npm run helper` runs approved "on my laptop" requests with Claude Code, in one folder, with file and web tools only (see `mcp/README.md`).
 
 ## Commands
 
