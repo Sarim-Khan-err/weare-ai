@@ -11,17 +11,21 @@ import { supabase } from '@/lib/supabase';
 /** Google (Gmail + Calendar): what lets Dot send approved emails and invites. */
 export function ConnectionsCard() {
   const { connectGoogle } = useAuth();
-  const [connected, setConnected] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<{ gmail: boolean; calendar: boolean } | null>(null);
+  const connected = status ? status.gmail || status.calendar : null;
 
   const check = useCallback(() => {
-    supabase.rpc('google_connected').then(({ data }) => setConnected(!!data), () => setConnected(false));
+    supabase.functions.invoke('google-status').then(
+      ({ data }) => setStatus({ gmail: !!data?.gmail, calendar: !!data?.calendar }),
+      () => setStatus({ gmail: false, calendar: false }),
+    );
   }, []);
   useFocusEffect(check);
 
   const disconnect = () =>
     confirmDestructive('Disconnect Google?', 'Dot will open your mail and calendar apps instead of sending for you.', 'Disconnect', async () => {
       await supabase.rpc('disconnect_google');
-      setConnected(false);
+      setStatus({ gmail: false, calendar: false });
     });
 
   return (
@@ -30,7 +34,9 @@ export function ConnectionsCard() {
         <View style={s.flex}>
           <Text style={s.title}>Google</Text>
           <Text style={s.sub}>
-            {connected ? 'Connected. Approved emails go from your Gmail; meetings go on your Google Calendar.'
+            {status?.gmail && status.calendar ? 'Connected. Approved emails go from your Gmail; meetings go on your Google Calendar.'
+              : status?.gmail ? 'Gmail is connected. Tap Reconnect once to let Dot add meetings to your Google Calendar too.'
+              : status?.calendar ? 'Calendar is connected. Tap Reconnect once to let Dot send emails from your Gmail too.'
               : 'Connect to send approved emails from Gmail and add meetings to Google Calendar.'}
           </Text>
         </View>
