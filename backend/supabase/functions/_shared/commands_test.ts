@@ -73,3 +73,8 @@ Deno.test('wake word: Dot only counts at the start of a sentence', () => {
   assertEquals(findAsks('I love the dot pattern on this band, it is nice.'), []);
   assertEquals(f('the dot, forget that.'), null);
 });
+
+Deno.test('wake word with the comma Whisper adds: "Hey, Dot,"', () => {
+  assertEquals(findAsks('Talk soon. Hey, Dot, send a follow-up email to Sarah thanking her for the meeting.'),
+    ['send a follow-up email to Sarah thanking her for the meeting']);
+});

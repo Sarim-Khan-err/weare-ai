@@ -18,7 +18,7 @@ export type ForgetCommand = { scope: 'this' } | { scope: 'window'; minutes: numb
 // sentence and either after "hey/ok/hi" or followed by a comma: "Hey Dot, …", "Okay Dot …", "Dot, …".
 // Common mis-hearings of "Dot" are accepted; "that"/"what" are not, they are far too common.
 const DOT = String.raw`(?:dot|dott|dut|dutt|daat|doht|dawt)`;
-const WAKE = String.raw`(?:^|(?<=[.?!]\s*))(?:(?:hey|hi|ok(?:ay)?)\s+${DOT}\b[,.!]?|${DOT},)`;
+const WAKE = String.raw`(?:^|(?<=[.?!]\s*))(?:(?:hey|hi|ok(?:ay)?)[,!]?\s+${DOT}\b[,.!]?|${DOT},)`;
 const FORGET = String.raw`(?:forget|delete|erase|remove|bhool\s+ja(?:o|ao|en|ein)?|bhul\s+ja(?:o|ao)?|mita\s+do|delete\s+kar(?:o|do|dein|en)?|hata\s+do)`;
 const NUM_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30,

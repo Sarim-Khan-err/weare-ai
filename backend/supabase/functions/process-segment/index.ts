@@ -125,6 +125,8 @@ Deno.serve(async (req) => {
     // the owner's tasks or people (unless the owner is talking with someone during it).
     const ownerTalking = heard?.utterances.some((u) => /^me$/i.test(u.speaker) || /^me$/i.test(u.to)) ?? false;
     if (heard?.scene.kind === 'media' && !ownerTalking) extracted.items = extracted.items.filter((i) => i.kind === 'topic');
+    // Dot is the assistant, not a person, and requests to it become actions, not tasks.
+    extracted.items = extracted.items.filter((i) => !(i.kind === 'person' && /^dot$/i.test(i.title.trim())) && !/^dot$/i.test((i.who ?? '').trim()));
     // Drop anything the transcript doesn't back up (made-up tasks, people never named, past due dates).
     const before = extracted.items.length;
     extracted.items = keepGrounded(extracted.items, transcript, seg.started_at);
@@ -225,6 +227,8 @@ The transcript below lists lines in order with [thread N] tags.`
 ${calendarContext(startedAt, tzOffsetMin)}
 ${context}
 Speech may mix Urdu and English. Write everything in clear English.
+"Dot" is the owner's AI assistant, not a person: never list Dot as a person, and requests said to Dot
+("Hey Dot, email Sara") are handled elsewhere, so never turn them into tasks or ideas.
 Lines labelled "Me" were spoken by the owner. Write their own promises as their tasks ("Call Bilal"), what others
 asked of them as tasks too, and never list "Me" as a person.
 Return:

@@ -8,7 +8,8 @@ import { vocabHint, whisperNames } from "./vocab.ts";
 
 const WHISPER_MODEL = Deno.env.get('WHISPER_MODEL') ?? 'whisper-large-v3';
 // Google retires model names for new keys; override with the GEMINI_MODEL secret.
-const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash';
+// 2026-12-11: gemini-3.8-flash hung (no reply in 20 s) on this key; 3.6-flash answers in ~2 s.
+const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.6-flash';
 const EMBED_MODEL = Deno.env.get('EMBED_MODEL') ?? 'gemini-embedding-001';
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
 const GROQ = 'https://api.groq.com/openai/v1';
