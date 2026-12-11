@@ -3,7 +3,7 @@
 // with header x-eval-token. Runs the exact pipeline the phone uses and returns what it understood.
 // Saves nothing: no rows, no storage. Used by evals/run.ts to score scenes against known answers.
 
-import { draftActions, findForgetCommand, hear, ownerAsks, tooShort, understand } from '../_shared/pipeline.ts';
+import { draftActions, forgetIn, hear, ownerAsks, tooShort, understand } from '../_shared/pipeline.ts';
 import { cors, json, voiceSample } from '../_shared/ai.ts';
 
 Deno.serve(async (req) => {
@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     const { heard, transcript, focus } = await hear(audio, audio.name, vocab, voice, 'eval');
     const timing: Record<string, number> = { listen_ms: Date.now() - t0 };
     if (tooShort(transcript)) return json({ empty: true, transcript, heard, focus, timing });
-    const forget = findForgetCommand(transcript);
+    const forget = forgetIn(heard, transcript);
     if (forget) return json({ forget, transcript, heard, focus, timing });
 
     const t1 = Date.now();

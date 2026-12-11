@@ -9,7 +9,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { topPeople } from '../_shared/vocab.ts';
-import { draftActions, findForgetCommand, hear, ownerAsks, tooShort, understand } from '../_shared/pipeline.ts';
+import { draftActions, forgetIn, hear, ownerAsks, tooShort, understand } from '../_shared/pipeline.ts';
 import { cors, embed, json, voiceSample, type Heard, type VoiceSample } from '../_shared/ai.ts';
 
 Deno.serve(async (req) => {
@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
 
     // Spoken privacy command ("Dot, forget that" / "forget the last 10 minutes"): delete instead
     // of remembering. Nothing from this recording is kept, including the command itself.
-    const command = findForgetCommand(transcript);
+    const command = forgetIn(heard, transcript);
     if (command) {
       const forgot = await forgetFor(admin, userId, seg, command);
       return json({ ok: true, forgot });
@@ -178,7 +178,7 @@ async function forgetFor(
   admin: any,
   userId: string,
   seg: { id: string; audio_path: string | null; started_at: string; ended_at: string },
-  command: ReturnType<typeof findForgetCommand> & object,
+  command: ReturnType<typeof forgetIn> & object,
 ): Promise<number> {
   let targets: { id: string; audio_path: string | null; started_at: string }[] = [seg];
   if (command.scope === 'window') {

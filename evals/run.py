@@ -266,6 +266,7 @@ def main() -> None:
     ap.add_argument('--only', default='')
     ap.add_argument('--conditions', default='clean', help='clean,noisy,far or all')
     ap.add_argument('--repeat', type=int, default=1)
+    ap.add_argument('--pause', type=float, default=6, help='seconds between calls (free API tiers limit tokens per minute)')
     ap.add_argument('--no-sample', action='store_true', help='run without the owner voice sample')
     args = ap.parse_args()
 
@@ -284,6 +285,8 @@ def main() -> None:
                 use_sample = None if args.no_sample else sample
                 if args.no_sample and scene.get('needs_owner_sample'):
                     continue
+                if rows:
+                    time.sleep(args.pause)
                 res = call(audio, use_sample)
                 fails = score(scene, res)
                 rows.append({'scene': scene['id'], 'condition': cond, 'run': r + 1, 'pass': not fails, 'fails': fails,

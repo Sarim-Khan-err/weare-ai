@@ -43,7 +43,13 @@ export function keepWakeWord(u: Utterance): Utterance {
 /** Under 3 words there is nothing worth remembering (Whisper says "Okay." to silence). */
 export const tooShort = (transcript: string) => transcript.trim().split(/\s+/).filter(Boolean).length < 3;
 
-export { findForgetCommand };
+/**
+ * A spoken "Dot, forget that" in the recording. Checked on the spoken words, not the labelled script
+ * ("Me → Dot: ..."), where the wake word would never be at the start of a sentence.
+ */
+export function forgetIn(heard: Heard | null, transcript: string) {
+  return findForgetCommand(heard ? heard.utterances.map((u) => u.text).join('. ') : transcript);
+}
 
 /** Tasks, people, decisions... from a transcript, with every filter applied and who-owes-it resolved. */
 export async function understand(transcript: string, startedAt: string, heard: Heard | null, tzOffsetMin: number, tag = ''): Promise<Extracted> {
