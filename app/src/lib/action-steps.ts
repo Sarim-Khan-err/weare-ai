@@ -54,3 +54,31 @@ export function preview(a: Pick<ProposedAction, 'kind' | 'draft'>): string {
   if (d.steps?.length) return d.steps.join(' → ');
   return '';
 }
+
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
+
+/**
+ * Who an email goes to, as an editable line for the card. Addresses Dot heard stay; names are swapped
+ * for an address the owner used for that name before ("Sara" → sara@x.com). Unknown names stay as words
+ * so the owner sees who still needs an address.
+ */
+export function recipientLine(draft: ActionDraft | undefined, contacts: Record<string, string>): string {
+  return (draft?.to ?? [])
+    .map((t) => t.match(EMAIL)?.[0] ?? contacts[t.trim().toLowerCase()] ?? t.trim())
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** Split the To line into addresses, and say whether every part was an address. */
+export function parseRecipients(line: string): { emails: string[]; complete: boolean } {
+  const parts = line.split(/[,;\s]+/).map((p) => p.trim()).filter(Boolean);
+  const emails = parts.filter((p) => new RegExp(`^${EMAIL.source}$`).test(p));
+  return { emails, complete: parts.length > 0 && emails.length === parts.length };
+}
+
+/** Name → address pairs to remember, when the draft named people and the owner filled in as many addresses. */
+export function learnedContacts(draft: ActionDraft | undefined, emails: string[]): { name: string; email: string }[] {
+  const names = (draft?.to ?? []).filter((t) => !EMAIL.test(t)).map((t) => t.trim()).filter(Boolean);
+  if (!names.length || names.length !== emails.length) return [];
+  return names.map((name, i) => ({ name: name.toLowerCase(), email: emails[i].toLowerCase() }));
+}

@@ -19,3 +19,28 @@ export async function decide(id: string, status: 'approved' | 'done' | 'dismisse
   const { error } = await supabase.from('actions').update({ status, decided_at: new Date().toISOString() }).eq('id', id);
   if (error) throw error;
 }
+
+/** Addresses the owner used before, by lower-case name. */
+export async function loadContacts(): Promise<Record<string, string>> {
+  const { data } = await supabase.from('contacts').select('name, email');
+  return Object.fromEntries((data ?? []).map((c) => [c.name, c.email]));
+}
+
+export async function rememberContacts(userId: string, pairs: { name: string; email: string }[]) {
+  if (!pairs.length) return;
+  await supabase.from('contacts').upsert(
+    pairs.map((p) => ({ user_id: userId, ...p, updated_at: new Date().toISOString() })),
+    { onConflict: 'user_id,name' },
+  );
+}
+
+/** Send from the owner's Gmail. 'not_connected' means Gmail permission is missing or was revoked. */
+export async function sendEmail(actionId: string, to: string[]): Promise<'sent' | 'not_connected'> {
+  const { data, error } = await supabase.functions.invoke('send-email', { body: { action_id: actionId, to } });
+  if (!error && data?.sent) return 'sent';
+  // Errors from the function arrive as a Response on error.context.
+  const ctx = (error as { context?: Response } | null)?.context;
+  const body: { error?: string } | null = ctx?.json ? await ctx.json().catch(() => null) : data;
+  if (body?.error === 'not_connected') return 'not_connected';
+  throw new Error(body?.error ?? error?.message ?? 'Could not send');
+}

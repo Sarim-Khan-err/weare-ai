@@ -12,8 +12,22 @@ type Ctx = {
   session: Session | null;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
+  connectGmail: () => Promise<void>;
   signOut: () => Promise<void>;
 };
+
+type GoogleExtra = { scopes?: string; queryParams?: Record<string, string> };
+
+/** Sending approved emails from the owner's Gmail, asked for with "Connect Gmail". */
+const GMAIL_SEND = 'https://www.googleapis.com/auth/gmail.send';
+// "offline" + "consent" make Google return a refresh token every time, not just the first.
+const OFFLINE = { access_type: 'offline', prompt: 'consent' };
+
+async function saveGoogleToken(userId: string, refreshToken: string) {
+  const { error } = await supabase.from('google_tokens')
+    .upsert({ user_id: userId, refresh_token: refreshToken, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+  if (error) console.warn('Could not save Gmail permission', error.message);
+}
 
 const AuthContext = createContext<Ctx | null>(null);
 
@@ -26,16 +40,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s);
+      // Google only hands out the refresh token at sign-in; keep it so Dot can send approved emails.
+      if (s?.provider_refresh_token) saveGoogleToken(s.user.id, s.provider_refresh_token);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
-  async function signInWithGoogle() {
+  async function signInWithGoogle(extra: GoogleExtra = {}) {
     if (Platform.OS === 'web') {
       // Full-page redirect; supabase-js picks the code up from the URL on return.
       await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: window.location.origin },
+        options: { redirectTo: window.location.origin, ...extra },
       });
       return;
     }
@@ -43,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const redirectTo = Linking.createURL('auth-callback');
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo, skipBrowserRedirect: true },
+      options: { redirectTo, skipBrowserRedirect: true, ...extra },
     });
     if (error || !data.url) throw error ?? new Error('Could not start Google sign-in.');
 
@@ -56,12 +74,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (exchangeError) throw exchangeError;
   }
 
+  /** Ask Google for permission to send email (separate from sign-in, so sign-in never depends on it). */
+  async function connectGmail() {
+    await signInWithGoogle({ scopes: GMAIL_SEND, queryParams: OFFLINE });
+  }
+
   async function signOut() {
     await supabase.auth.signOut();
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, signInWithGoogle, signOut }}>
+    <AuthContext.Provider value={{ session, loading, signInWithGoogle: () => signInWithGoogle(), connectGmail, signOut }}>
       {children}
     </AuthContext.Provider>
   );
