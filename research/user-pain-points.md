@@ -1,0 +1,35 @@
+# What people hate about AI memory wearables, and where Ezo can win
+
+Researched 2026-12-11. Products: Limitless Pendant, Bee, Omi, Plaud NotePin, Friend, Rogbid Loop Memo, Vexo.
+Ezo's audience is international (founders and leaders first). Urdu support is not the edge.
+
+**Caveat:** web search returned no Reddit threads directly. The evidence is reviews, Trustpilot, press and personal write-ups, some of which quote Reddit. Vexo has no public user feedback yet.
+
+## The pains, most common first
+
+| # | Pain | Evidence |
+|---|---|---|
+| 1 | **Noise and wrong speakers.** TV and music end up in summaries; voices are mislabeled; noisy rooms break transcripts. | Limitless reviews ([neralvo](https://neralvo.com/en-us/blogs/ai-voice-recorders/limitless-pendant-review), [anygen](https://www.anygen.io/showcase/limitless-artificial-intelligence-reviews/index.html)) |
+| 2 | **Generic, unread output.** Summaries are "generic"; one reviewer stopped wearing it after a few days. Others say summaries are too short or too long. | [neralvo](https://neralvo.com/en-us/blogs/ai-voice-recorders/limitless-pendant-review), [Pocket review](https://www.maestrolabs.com/pocket-ai-review) |
+| 3 | **Bystanders and home.** A partner banned the device at home; a CNN reporter felt uneasy recording strangers; two-party-consent laws; it listened in very private moments. | [Living on record](https://ekavc.substack.com/p/living-on-record-my-first-ten-days), [CNN](https://www.cnn.com/2025/11/16/tech/friend-ai-device-backlash-ceo-avi-schiffmann), [consent essay](https://pdmann.substack.com/p/always-listening-never-asking-what), [Futurism](https://futurism.com/ai-gadget-records-life.md) |
+| 4 | **Flaky hardware and sync.** Constant Bluetooth re-pairing, sync failures, crashes, firmware updates that broke the device, units that stop charging. | [Trustpilot Limitless](https://ca.trustpilot.com/review/limitless.ai), [tldv on NotePin](https://tldv.io/blog/plaud-notepin-review/), [Trustpilot Plaud](https://dk.trustpilot.com/review/plaud.ai) |
+| 5 | **The company disappears.** Limitless shut its app after Meta bought it, bricking pendants; Bee went to Amazon. Users lost their memory. | [Trustpilot Limitless](https://ca.trustpilot.com/review/limitless.ai), [mrktcorrect](https://mrktcorrect.com/blog/limitless-pendant), [Tom's Guide](https://www.tomsguide.com/ai/amazon-buys-wearable-ai-startup-bee-a-wrist-device-that-hears-and-transcribes-every-word-you-speak) |
+| 6 | **A second to-do list.** Tasks live in the device's app, so people run two lists and the record has gaps. | [Living on record](https://ekavc.substack.com/p/living-on-record-my-first-ten-days) |
+| 7 | **Start/stop friction vs battery anxiety.** Press-to-record misses things ("worst thing ever" on NotePin); always-on drains battery. | [tldv](https://tldv.io/blog/plaud-notepin-review/), [neralvo](https://neralvo.com/en-us/blogs/ai-voice-recorders/limitless-pendant-review) |
+
+## Where Ezo should win (picked for zero effort and portfolio impact)
+
+1. **Loose ends, not summaries** (pains 2, 6). No wall of text. Each evening, only: promises *you* made, promises made *to you*, and decisions. "You told Sara you'd send the deck by Friday." Everything else stays searchable, not pushed.
+2. **Agents close the loop** (pains 2, 6). Ezo drafts the follow-up email, the calendar invite or the ticket, and sends tasks into the tool you already use (Todoist, Notion, Linear, Apple/Google). One tap to approve. Already half-built through the MCP server.
+3. **Privacy that works by itself** (pain 3). Auto-pause at home or in chosen places (recognised by Wi-Fi network, no setup screens), "don't record me" for anyone nearby, a visible listening light, no audio kept. The answer to "my partner banned it".
+4. **Ignores what isn't a real conversation** (pain 1). TV, music, video calls on speaker and strangers are dropped; the owner's voice is known from one sample. Already partly built (media-scene filter, voice sample).
+5. **Your memory can't be bricked** (pain 5). Open-source app and firmware, one-tap export, open MCP access. If Ezo dies, your memory doesn't.
+6. **Boring reliability** (pains 4, 7). The band pairs once like earbuds, buffers audio in its own memory when the phone is away, and the app shows when it last synced. No SD cards, no buttons to remember.
+
+## Not worth chasing
+- Health tracking (Rogbid, Whoop already own it).
+- Companionship chat (Friend's backlash).
+- Language support as the headline.
+
+## Next
+Build 1 and 3 first: they are the most visible in a demo and need no new hardware.
