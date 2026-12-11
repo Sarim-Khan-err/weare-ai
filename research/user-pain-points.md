@@ -20,11 +20,26 @@ Ezo's audience is international (founders and leaders first). Urdu support is no
 ## Where Ezo should win (picked for zero effort and portfolio impact)
 
 1. **Loose ends, not summaries** (pains 2, 6). No wall of text. Each evening, only: promises *you* made, promises made *to you*, and decisions. "You told Sara you'd send the deck by Friday." Everything else stays searchable, not pushed.
-2. **Agents close the loop** (pains 2, 6). Ezo drafts the follow-up email, the calendar invite or the ticket, and sends tasks into the tool you already use (Todoist, Notion, Linear, Apple/Google). One tap to approve. Already half-built through the MCP server.
+2. **Agents close the loop, safely** (pains 2, 6). Vexo already does voice-commanded actions, so Ezo's angle is *proposed* actions with a one-tap approve and the quote that triggered them. Ezo drafts the follow-up email, the calendar invite or the ticket, and sends tasks into the tool you already use (Todoist, Notion, Linear, Apple/Google). One tap to approve. Already half-built through the MCP server.
 3. **Privacy that works by itself** (pain 3). Auto-pause at home or in chosen places (recognised by Wi-Fi network, no setup screens), "don't record me" for anyone nearby, a visible listening light, no audio kept. The answer to "my partner banned it".
 4. **Ignores what isn't a real conversation** (pain 1). TV, music, video calls on speaker and strangers are dropped; the owner's voice is known from one sample. Already partly built (media-scene filter, voice sample).
 5. **Your memory can't be bricked** (pain 5). Open-source app and firmware, one-tap export, open MCP access. If Ezo dies, your memory doesn't.
 6. **Boring reliability** (pains 4, 7). The band pairs once like earbuds, buffers audio in its own memory when the phone is away, and the app shows when it last synced. No SD cards, no buttons to remember.
+
+## Vexo right now (YC F26 Demo Day reel, `DgrQrR-sqzl`, 2026-12-11)
+Transcript in `vexo-audio/DgrQrR-sqzl.txt`, frames in `vexo-img/demo/`.
+- **Pitch:** "a personal assistant on your wrist": remembers everything you say and hear, and proactively does things for you.
+- **Listens 24/7 for 4+ days** on one charge.
+- **Voice commands with "Hey Vexo":** make a shopping list, order a present, do my emails, book a hotel, organize my finances, "send a follow-up email to all the founders I met today".
+- **Controls your computer from the wrist:** demoed driving Codex and Claude Code, and live-editing a website by voice.
+- **Form:** also worn as a gold aluminium clip on a lanyard, not only a wristband.
+- **Traction:** first batch sold out after launch; YC F26.
+
+**What this means for Ezo:** "agents do things for you" is already Vexo's headline, so Ezo can't win on that alone. The gaps they don't show:
+- **No approval or trust story.** Ordering presents and sending emails from a voice command, with nothing shown about confirming first. Ezo: every outside action is a one-tap approve, with the source quote shown.
+- **Command-driven.** You still have to ask. Ezo surfaces loose ends without being asked (idea 1).
+- **Nothing for bystanders or home** (idea 3).
+- **Closed.** Ezo: open, exportable, can't be bricked (idea 5).
 
 ## Not worth chasing
 - Health tracking (Rogbid, Whoop already own it).
