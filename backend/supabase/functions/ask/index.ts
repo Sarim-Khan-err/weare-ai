@@ -83,6 +83,64 @@ Deno.serve(async (req) => {
       return ((data ?? []) as Turn[]).reverse();
     })();
 
+    // Save the exchange to the chat (creating it on the first question) and reply.
+    // Agents (MCP) pass save:false so their questions don't fill the user's chat history.
+    const save = async (answer: string, sources: unknown[]): Promise<string | null> => {
+      if (body.save === false) return null;
+      if (!chatId) {
+        const title = question.length > 60 ? `${question.slice(0, 57).trimEnd()}…` : question;
+        const { data: chat, error: chatErr } = await db
+          .from('chats')
+          .insert({ user_id: userId, title })
+          .select('id')
+          .single();
+        if (chatErr || !chat) throw new Error(`Could not save chat: ${chatErr?.message}`);
+        chatId = chat.id;
+      }
+      const { error: msgErr } = await db.from('chat_messages').insert([
+        { chat_id: chatId, user_id: userId, role: 'user', content: question },
+        { chat_id: chatId, user_id: userId, role: 'assistant', content: answer, sources },
+      ]);
+      if (msgErr) throw new Error(`Could not save messages: ${msgErr.message}`);
+      await db.from('chats').update({ updated_at: new Date().toISOString() }).eq('id', chatId);
+      return chatId!;
+    };
+
+    // Typed requests ("email Sara the deck", "remind me to call mum at 6") become the same approve
+    // cards as spoken "Hey Dot" ones. Nothing is sent from here.
+    if (wantsAction(question)) {
+      const { data: people } = await db.from('memories').select('title, details').eq('kind', 'person')
+        .gte('created_at', new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(40);
+      const offset = tzOffset(timezone);
+      const history = await historyP;
+      const convo = history.map((t) => `${t.role === 'user' ? 'User' : 'Dot'}: ${t.content}`).join('\n');
+      const drafts = await draftActions(people ?? [], [question], `${convo}\nUser: ${question}`, new Date().toISOString(), offset);
+      const made: { id: string; kind: string; title: string }[] = [];
+      const lines: string[] = [];
+      for (const d of drafts) {
+        const when = typeof d.draft.when === 'string' ? d.draft.when : null;
+        if (d.kind === 'task' || isReminder(question)) {
+          const { error } = await db.from('memories').insert({
+            user_id: userId, kind: 'task', title: d.title.replace(/^remind (me )?to /i, ''), due_at: when, owed: 'me',
+            details: `You typed: “${question}”`,
+          });
+          if (error) throw new Error(error.message);
+          lines.push(when ? `Added “${d.title}” for ${new Date(when).toLocaleString('en-GB', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}. I'll remind you then.` : `Added “${d.title}” to your tasks.`);
+          continue;
+        }
+        const { data: row, error } = await db.from('actions')
+          .insert({ user_id: userId, kind: d.kind, title: d.title, said: question, draft: d.draft }).select('id').single();
+        if (error) throw new Error(error.message);
+        made.push({ id: row.id, kind: d.kind, title: d.title });
+        lines.push(`Drafted: **${d.title}**. Check it and tap ${d.kind === 'email' ? 'Send' : d.kind === 'calendar' ? 'Add' : 'Approve'} below.`);
+      }
+      const answer = lines.join('\n') || "I couldn't tell what to do there. Try “email Sara the deck” or “set a meeting with Ali Friday 3pm”.";
+      return ndjsonOnce([
+        { type: 'delta', text: answer },
+        { type: 'done', answer, sources: [], actions: made, tasks_added: drafts.length - made.length, chat_id: await save(answer, []) },
+      ]);
+    }
+
     // Which stretch of time is the question about? ("last month", "pichle hafte"), or null for all.
     const range: Range | null = timeRange(question, new Date(), tzOffset(timezone));
     const between = range ? { from_at: range.from.toISOString(), to_at: range.to.toISOString() } : null;
@@ -142,62 +200,6 @@ Deno.serve(async (req) => {
     }
     const days = (dayRows ?? []) as { day: string; summary: string }[];
 
-    // Save the exchange to the chat (creating it on the first question) and reply.
-    // Agents (MCP) pass save:false so their questions don't fill the user's chat history.
-    const save = async (answer: string, sources: unknown[]): Promise<string | null> => {
-      if (body.save === false) return null;
-      if (!chatId) {
-        const title = question.length > 60 ? `${question.slice(0, 57).trimEnd()}…` : question;
-        const { data: chat, error: chatErr } = await db
-          .from('chats')
-          .insert({ user_id: userId, title })
-          .select('id')
-          .single();
-        if (chatErr || !chat) throw new Error(`Could not save chat: ${chatErr?.message}`);
-        chatId = chat.id;
-      }
-      const { error: msgErr } = await db.from('chat_messages').insert([
-        { chat_id: chatId, user_id: userId, role: 'user', content: question },
-        { chat_id: chatId, user_id: userId, role: 'assistant', content: answer, sources },
-      ]);
-      if (msgErr) throw new Error(`Could not save messages: ${msgErr.message}`);
-      await db.from('chats').update({ updated_at: new Date().toISOString() }).eq('id', chatId);
-      return chatId!;
-    };
-
-    // Typed requests ("email Sara the deck", "remind me to call mum at 6") become the same approve
-    // cards as spoken "Hey Dot" ones. Nothing is sent from here.
-    if (wantsAction(question)) {
-      const { data: people } = await db.from('memories').select('title, details').eq('kind', 'person')
-        .gte('created_at', new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(40);
-      const offset = tzOffset(timezone);
-      const convo = history.map((t) => `${t.role === 'user' ? 'User' : 'Dot'}: ${t.content}`).join('\n');
-      const drafts = await draftActions(people ?? [], [question], `${convo}\nUser: ${question}`, new Date().toISOString(), offset);
-      const made: { id: string; kind: string; title: string }[] = [];
-      const lines: string[] = [];
-      for (const d of drafts) {
-        const when = typeof d.draft.when === 'string' ? d.draft.when : null;
-        if (d.kind === 'task' || isReminder(question)) {
-          const { error } = await db.from('memories').insert({
-            user_id: userId, kind: 'task', title: d.title.replace(/^remind (me )?to /i, ''), due_at: when, owed: 'me',
-            details: `You typed: “${question}”`,
-          });
-          if (error) throw new Error(error.message);
-          lines.push(when ? `Added “${d.title}” for ${new Date(when).toLocaleString('en-GB', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}. I'll remind you then.` : `Added “${d.title}” to your tasks.`);
-          continue;
-        }
-        const { data: row, error } = await db.from('actions')
-          .insert({ user_id: userId, kind: d.kind, title: d.title, said: question, draft: d.draft }).select('id').single();
-        if (error) throw new Error(error.message);
-        made.push({ id: row.id, kind: d.kind, title: d.title });
-        lines.push(`Drafted: **${d.title}**. Check it and tap ${d.kind === 'email' ? 'Send' : d.kind === 'calendar' ? 'Add' : 'Approve'} below.`);
-      }
-      const answer = lines.join('\n') || "I couldn't tell what to do there. Try “email Sara the deck” or “set a meeting with Ali Friday 3pm”.";
-      return ndjsonOnce([
-        { type: 'delta', text: answer },
-        { type: 'done', answer, sources: [], actions: made, chat_id: await save(answer, []) },
-      ]);
-    }
 
     if (!ids.size && !days.length) {
       const answer = "I don't have any memories yet. Capture a moment first, then ask me about it.";

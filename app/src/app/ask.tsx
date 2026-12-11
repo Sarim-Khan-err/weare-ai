@@ -31,6 +31,7 @@ import {
   type ChatTurn,
 } from '@/lib/ask';
 import { splitCitations, stripCitations } from '@/lib/citations';
+import { syncReminders } from '@/lib/reminders';
 import { useElapsed } from '@/lib/use-elapsed';
 import { useRecorder } from '@/lib/use-recorder';
 
@@ -133,13 +134,14 @@ export default function Ask() {
     setInput('');
     setBusy(true);
     try {
-      const { answer, sources, chatId: savedId, drafted } = await askMemory(question, cid, (soFar) =>
+      const { answer, sources, chatId: savedId, drafted, tasksAdded } = await askMemory(question, cid, (soFar) =>
         setAnswer({ role: 'assistant', content: soFar, streaming: true }),
       );
       if (!cid) setChatTitle(question.length > 60 ? `${question.slice(0, 57).trimEnd()}…` : question);
       setChatId(savedId);
       setAnswer({ role: 'assistant', content: answer, sources });
       if (drafted.length) setDrafts((all) => [...all, ...drafted]); // show the approve card under the reply
+      if (tasksAdded) syncReminders(); // a typed "remind me" rings on time
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Something went wrong.';
       setAnswer({ role: 'assistant', content: `I couldn’t answer that right now. ${msg}` });
