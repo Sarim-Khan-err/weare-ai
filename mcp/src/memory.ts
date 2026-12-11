@@ -244,3 +244,11 @@ export async function finishAction(id: string, result: string, ok = true): Promi
   if (upErr) throw new Error(upErr.message);
   return ok ? `Done: "${data.title}".` : `Marked "${data.title}" as not done: ${result}`;
 }
+
+/** What Dot knows about the user, learned from their own words (preferences, people, routines). */
+export async function aboutMe(): Promise<string> {
+  const { data, error } = await supabase.from('facts').select('text, status').order('created_at', { ascending: false }).limit(200);
+  if (error) throw new Error(error.message);
+  if (!data?.length) return 'Dot has not learned anything about the user yet.';
+  return data.map((f) => `- ${f.text}${f.status === 'new' ? ' (not yet confirmed by the user)' : ''}`).join('\n');
+}

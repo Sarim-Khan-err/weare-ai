@@ -13,6 +13,7 @@ It runs on your computer over stdio and reads your memories **as you**: you sign
 | `get_day(date?)` | One day: the day summary, then every moment with its tasks, ideas and people |
 | `search_moments(query, limit?)` | Moments mentioning those words, with transcripts |
 | `people()` | Everyone you've talked to or about, what they said, when last mentioned |
+| `about_me()` | What Dot knows about you from your own words: preferences, who people are, routines |
 
 | `add_task(title, details?, due_at?)` | **Action.** Add a task; it shows on your phone's Today screen with a reminder |
 | `complete_task(id)` | **Action.** Mark a task done (id from `open_tasks`); it shows ticked on your phone |

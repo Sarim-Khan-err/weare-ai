@@ -242,6 +242,10 @@ Deno.serve(async (req) => {
 
     const convo = history.map((t) => `${t.role === 'user' ? 'User' : 'Dot'}: ${t.content}`).join('\n');
 
+    // What Dot knows about the owner (kept or not yet reviewed), so answers fit them.
+    const { data: factRows } = await db.from('facts').select('text').order('created_at', { ascending: false }).limit(60);
+    const about = (factRows ?? []).map((f: { text: string }) => `- ${f.text}`).join('\n');
+
     // 3. Answer strictly from the memories, streamed to the client as it is written.
     const chunks = generateStream({
       temperature: 0.3,
@@ -254,7 +258,7 @@ Rules:
 - Times: the user's timezone is ${timezone}; "now" is ${fmt(new Date().toISOString())}.
 - Reply in English. Only if the user wrote in Roman Urdu, reply in Roman Urdu. Never use Urdu (Arabic) script.
 - Never invent people, promises, dates or facts.`,
-      prompt: `${convo ? `Conversation so far:\n${convo}\n\n` : ''}${timeNote}${dayContext}Moments:\n${context || '-'}\n\nUser asks: ${question}`,
+      prompt: `${about ? `About the user (from their own words):\n${about}\n\n` : ''}${convo ? `Conversation so far:\n${convo}\n\n` : ''}${timeNote}${dayContext}Moments:\n${context || '-'}\n\nUser asks: ${question}`,
     });
 
     const encoder = new TextEncoder();

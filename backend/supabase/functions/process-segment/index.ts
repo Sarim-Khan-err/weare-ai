@@ -11,6 +11,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { topPeople } from '../_shared/vocab.ts';
 import { draftActions, forgetIn, hear, ownerAsks, tooShort, understand, type Item } from '../_shared/pipeline.ts';
 import { sameTask, vector } from '../_shared/dedupe.ts';
+import { learnFacts, ownerLines } from '../_shared/facts.ts';
 import { cors, embed, json, voiceSample, type Heard, type VoiceSample } from '../_shared/ai.ts';
 
 Deno.serve(async (req) => {
@@ -108,6 +109,7 @@ Deno.serve(async (req) => {
 
     // Replace, never append: a retried segment must not keep items from an earlier partial run.
     await admin.from('memories').delete().eq('segment_id', seg.id);
+    await admin.from('facts').delete().eq('segment_id', seg.id);
     // A task already open (said earlier, or heard slightly differently) is not saved twice.
     const fresh = await dropRepeatTasks(admin, userId, extracted.items, itemEmbeddings);
     if (fresh.length) {
@@ -125,6 +127,19 @@ Deno.serve(async (req) => {
         })),
       );
       if (memErr) throw new Error(`Saving memories failed: ${memErr.message}`);
+    }
+
+    // Facts the owner said about themself ("I'm vegetarian"), shown on the phone to keep or remove.
+    // Best effort: never holds up saving the moment.
+    try {
+      const lines = ownerLines(heard);
+      if (lines.length) {
+        const { data: known } = await admin.from('facts').select('text').eq('user_id', userId).limit(200);
+        const facts = await learnFacts(lines, (known ?? []).map((k: { text: string }) => k.text));
+        if (facts.length) await admin.from('facts').insert(facts.map((text) => ({ user_id: userId, text, segment_id: seg.id })));
+      }
+    } catch (e) {
+      console.warn('facts skipped', e instanceof Error ? e.message : e);
     }
 
     // Requests to Dot ("Hey Dot, email the founders I met today") become proposed actions,
@@ -205,6 +220,8 @@ async function forgetFor(
   }
   const mem = await admin.from('memories').delete().eq('user_id', userId).in('segment_id', ids);
   if (mem.error) throw new Error(mem.error.message);
+  // Forgotten means forgotten: facts learned from these moments go too.
+  await admin.from('facts').delete().eq('user_id', userId).in('segment_id', ids);
   if (audio.length) await admin.storage.from('audio').remove(audio);
   const del = await admin.from('segments').delete().eq('user_id', userId).in('id', ids);
   if (del.error) throw new Error(del.error.message);

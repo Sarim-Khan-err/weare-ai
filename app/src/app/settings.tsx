@@ -6,6 +6,7 @@ import { FireGlow } from '@/components/fire-glow';
 import { Glass, GlassScreen } from '@/components/glass';
 import { ConnectionsCard } from '@/components/connections-card';
 import { DataCard } from '@/components/data-card';
+import { FactsCard } from '@/components/facts-card';
 import { VoiceCard } from '@/components/voice-card';
 import { tabBarSpace, W, webTopSpace } from '@/constants/weare';
 import { useAuth } from '@/lib/auth';
@@ -101,6 +102,9 @@ export default function Settings() {
 
           <Text style={s.section}>CONNECTED</Text>
           <ConnectionsCard />
+
+          <Text style={s.section}>ABOUT YOU</Text>
+          <FactsCard />
 
           <Text style={s.section}>YOUR VOICE</Text>
           <VoiceCard />

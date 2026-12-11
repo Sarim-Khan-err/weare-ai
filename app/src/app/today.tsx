@@ -20,6 +20,7 @@ import { momentText } from '@/lib/share-text';
 import { dedupeUpcoming, isEmpty, looseEnds, withWho } from '@/lib/loose-ends';
 import { hasVoiceSample } from '@/lib/voice-sample';
 import { ActionsCard } from '@/components/actions-card';
+import { FactsCard } from '@/components/facts-card';
 import {
   dayKey,
   deleteMoment,
@@ -192,6 +193,8 @@ export default function Today() {
           {isToday && <ActionsCard />}
 
           <LooseEndsCard memories={memories} onToggle={toggle} />
+
+          {isToday && <FactsCard review />}
 
           {isToday && <Upcoming tasks={upcoming} onToggle={toggle} onMoveOverdue={moveOverdue} />}
 

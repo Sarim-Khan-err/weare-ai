@@ -15,7 +15,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 
 import { login } from './login.ts';
-import { addTask, approvedActions, askMemory, finishAction, completeTask, getDay, openTasks, people, rescheduleTask, searchMoments } from './memory.ts';
+import { aboutMe, addTask, approvedActions, askMemory, finishAction, completeTask, getDay, openTasks, people, rescheduleTask, searchMoments } from './memory.ts';
 import { supabase } from './supabase.ts';
 
 const NOT_SIGNED_IN = 'Not signed in to Dot. Open a terminal in the Dot AI `mcp` folder, run `npm run login`, then try again.';
@@ -123,6 +123,17 @@ async function serve() {
       annotations: action,
     },
     ({ id }) => tool(() => completeTask(id))(),
+  );
+
+  server.registerTool(
+    'about_me',
+    {
+      title: 'What Dot knows about the user',
+      description: 'Facts the user said about themself: preferences, people in their life and who they are, routines, work. Use to tailor what you do for them.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    () => tool(() => aboutMe())(),
   );
 
   server.registerTool(

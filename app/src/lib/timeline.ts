@@ -107,6 +107,9 @@ async function forgetSegments(segments: ForgettableSegment[]) {
   // memories.segment_id is "on delete set null", so delete them explicitly first.
   const mem = await supabase.from('memories').delete().in('segment_id', plan.segmentIds);
   if (mem.error) throw mem.error;
+  // Facts learned from these moments are forgotten with them.
+  const facts = await supabase.from('facts').delete().in('segment_id', plan.segmentIds);
+  if (facts.error) throw facts.error;
   if (plan.audioPaths.length) {
     const st = await supabase.storage.from('audio').remove(plan.audioPaths);
     if (st.error) throw st.error;
