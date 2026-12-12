@@ -17,7 +17,7 @@ import { processSegment } from '@/lib/segments';
 import { syncReminders } from '@/lib/reminders';
 import { addToCalendar } from '@/lib/add-to-calendar';
 import { momentText } from '@/lib/share-text';
-import { dedupeUpcoming, isEmpty, looseEnds, withWho } from '@/lib/loose-ends';
+import { dedupeUpcoming, draftPrompt, isEmpty, looseEnds, withWho } from '@/lib/loose-ends';
 import { hasVoiceSample } from '@/lib/voice-sample';
 import { ActionsCard } from '@/components/actions-card';
 import { FactsCard } from '@/components/facts-card';
@@ -304,6 +304,16 @@ function Upcoming({
         <View style={[s.checkbox, t.done && s.checkboxOn]}>{t.done && <Text style={s.check}>✓</Text>}</View>
         <Text style={[s.lineText, t.done && s.lineDone]}>{t.title}</Text>
         <Text style={[s.due, due.overdue && !t.done && s.overdue]}>{due.overdue ? due.text.replace(/^Overdue · /, '') : due.text}</Text>
+        {due.overdue && !t.done && draftPrompt(t.title) && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ask Dot to draft: ${t.title}`}
+            hitSlop={8}
+            onPress={() => router.push({ pathname: '/ask', params: { q: draftPrompt(t.title)! } })}
+            style={({ pressed }) => [s.draftChip, pressed && s.pressed]}>
+            <Text style={s.draftChipText}>Draft</Text>
+          </Pressable>
+        )}
       </Pressable>
     );
   };
@@ -573,6 +583,8 @@ const s = StyleSheet.create({
   title: { color: W.text, fontSize: 36, fontWeight: '200', marginTop: 4, letterSpacing: -0.5 },
   stats: { flexDirection: 'row', gap: 10, marginTop: 20, marginBottom: 28 },
   statWrap: { flex: 1 },
+  draftChip: { marginLeft: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(242,106,27,0.12)' },
+  draftChipText: { fontSize: 13, fontWeight: '600', color: W.accent },
   stat: { paddingVertical: 14, paddingHorizontal: 18, gap: 8 },
   statLabel: { color: W.muted, fontSize: 12 },
   empty: { color: W.muted, fontSize: 14, lineHeight: 21 },

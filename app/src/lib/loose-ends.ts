@@ -84,3 +84,14 @@ export function sameTask(a: { title: string; due_at: string }, b: { title: strin
   if (!x || !y || x.split(' ')[0] !== y.split(' ')[0]) return false;
   return 1 - editDistance(x, y) / Math.max(x.length, y.length) >= 0.78 || wordOverlap(x, y) >= 0.75;
 }
+
+/**
+ * A promise Dot can turn into a draft ("Send Ali the contract" -> "Draft an email: send Ali the contract"),
+ * or null for things only you can do ("Buy groceries").
+ */
+export function draftPrompt(title: string): string | null {
+  const t = title.trim();
+  if (!/^(send|email|e-mail|mail|share|forward|follow up|reply|message|text|tell|ask|remind|invite|introduce|update|thank)\b/i.test(t)) return null;
+  if (!/\b[A-Z][a-z]+\b/.test(t.replace(/^\S+\s*/, '')) && !/\b(team|group|founders|investors|client|everyone)\b/i.test(t)) return null;
+  return `Draft an email: ${t[0].toLowerCase()}${t.slice(1)}`;
+}

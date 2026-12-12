@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeUpcoming, looseEnds, isEmpty, withWho } from '../src/lib/loose-ends.ts';
+import { dedupeUpcoming, looseEnds, isEmpty, withWho, draftPrompt } from '../src/lib/loose-ends.ts';
 import type { Memory } from '../src/lib/timeline.ts';
 
 const m = (p: Partial<Memory>): Memory => ({ id: Math.random().toString(), kind: 'task', title: 'x', details: null, due_at: null, done: false, ...p });
@@ -50,4 +50,11 @@ test('misheard repeats of a task show once', () => {
   const out = dedupeUpcoming([d('Call Bilal', '09'), d('Call Pilal', '09'), d('Call Pilat', '10'), d('Call Hamza', '09'),
     d('Send pitch deck to Ahmed', '10'), d('Send pitch tech to Ahmad', '10'), d('Call Bilal', '20')]);
   assert.deepEqual(out.map((t) => t.title), ['Call Bilal', 'Call Hamza', 'Send pitch deck to Ahmed', 'Call Bilal']);
+});
+
+test('only promises Dot can draft get a Draft button', () => {
+  assert.equal(draftPrompt('Send Ali the contract'), 'Draft an email: send Ali the contract');
+  assert.equal(draftPrompt('Follow up with the investors'), 'Draft an email: follow up with the investors');
+  assert.equal(draftPrompt('Buy groceries'), null);
+  assert.equal(draftPrompt('Send the report'), null);
 });

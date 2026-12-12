@@ -57,6 +57,7 @@ async function run() {
   const { cancel, add } = diffReminders(want, have);
   for (const id of cancel) await Notifications.cancelScheduledNotificationAsync(id);
   await scheduleBrief(scheduled);
+  await scheduleMeetingBriefs(scheduled);
   for (const r of add) {
     await Notifications.scheduleNotificationAsync({
       identifier: r.id,
@@ -82,6 +83,34 @@ async function scheduleBrief(scheduled: Notifications.NotificationRequest[]) {
     content: { title: brief.title, body: brief.body, data: { at: brief.at, screen: 'today' } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: brief.at, channelId: CHANNEL },
   });
+}
+
+const MEETING_PREFIX = 'meeting-';
+const LEAD_MS = 10 * 60_000;
+
+/** "Before Call with Ali": what you owe each other and the last talk, ten minutes before the meeting. */
+async function scheduleMeetingBriefs(scheduled: Notifications.NotificationRequest[]) {
+  const { data, error } = await supabase.functions.invoke('briefs', { method: 'GET' });
+  if (error) return; // offline or not deployed: keep what is already scheduled
+  const want = ((data?.briefs ?? []) as { id: string; title: string; at: string; body: string }[])
+    .map((b) => ({ ...b, id: MEETING_PREFIX + b.id, when: Date.parse(b.at) - LEAD_MS }))
+    .filter((b) => b.when > Date.now());
+  const old = scheduled.filter((n) => n.identifier.startsWith(MEETING_PREFIX));
+  for (const n of old) {
+    const w = want.find((b) => b.id === n.identifier);
+    if (!w || w.body !== n.content.body || Number(n.content.data?.at) !== w.when) {
+      await Notifications.cancelScheduledNotificationAsync(n.identifier);
+    }
+  }
+  for (const b of want) {
+    const same = old.find((n) => n.identifier === b.id && n.content.body === b.body && Number(n.content.data?.at) === b.when);
+    if (same) continue;
+    await Notifications.scheduleNotificationAsync({
+      identifier: b.id,
+      content: { title: b.title, body: b.body, data: { at: b.when, screen: 'today' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: b.when, channelId: CHANNEL },
+    });
+  }
 }
 
 /** A request to Dot is waiting for approval: show it now, tapping opens Today where the Approve card is. */
