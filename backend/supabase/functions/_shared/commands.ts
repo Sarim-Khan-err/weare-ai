@@ -18,7 +18,10 @@ export type ForgetCommand = { scope: 'this' } | { scope: 'window'; minutes: numb
 // sentence and either after "hey/ok/hi" or followed by a comma: "Hey Dot, …", "Okay Dot …", "Dot, …".
 // Common mis-hearings of "Dot" are accepted; "that"/"what" are not, they are far too common.
 const DOT = String.raw`(?:dot|dott|dut|dutt|daat|doht|dawt)`;
-const WAKE = String.raw`(?:^|(?<=[.?!]\s*))(?:(?:hey|hi|ok(?:ay)?)[,!]?\s+${DOT}\b[,.!]?|${DOT},)`;
+// Requests need the full wake phrase ("Hey Dot"); a bare "Dot," is too easy to mishear or to say in passing.
+const WAKE = String.raw`(?:^|(?<=[.?!]\s*))(?:hey|hi|ok(?:ay)?)[,!]?\s+${DOT}\b[,.!]?`;
+// Forgetting is safe to over-trigger, so "Dot, forget that" and "Dot forget that" count too.
+const WAKE_FORGET = String.raw`(?:^|(?<=[.?!:]\s*))(?:(?:hey|hi|ok(?:ay)?)[,!]?\s+)?${DOT}\b[,.!]?`;
 const FORGET = String.raw`(?:forget|delete|erase|remove|bhool\s+ja(?:o|ao|en|ein)?|bhul\s+ja(?:o|ao)?|mita\s+do|delete\s+kar(?:o|do|dein|en)?|hata\s+do)`;
 const NUM_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30,
@@ -49,7 +52,7 @@ export function findOptOut(transcript: string): boolean {
 export function findForgetCommand(transcript: string): ForgetCommand | null {
   const t = transcript.toLowerCase().replace(/[“”"]/g, ' ').replace(/\s+/g, ' ');
   // A wake word, then within ~6 words a forget verb, all in one sentence-ish span.
-  const re = new RegExp(`${WAKE}([^.?!]{0,60}?)${FORGET}([^.?!]{0,40})`, 'g');
+  const re = new RegExp(`${WAKE_FORGET}([^.?!]{0,60}?)${FORGET}([^.?!]{0,40})`, 'g');
   for (const m of t.matchAll(re)) {
     if (/(?:^|\s)(don'?t|do not|not|never|mat|na|nahi|nahin)\s*$/.test(m[1].trim())) continue; // "don't forget it"
     const around = `${m[1]} ${m[2]}`;

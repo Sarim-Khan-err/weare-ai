@@ -3,6 +3,8 @@ import { findAsks, findForgetCommand as f } from './commands.ts';
 
 Deno.test('forget this recording', () => {
   assertEquals(f('blah blah. Dot, forget that.'), { scope: 'this' });
+  assertEquals(f('Speaker 2 → Me: Dot forget that.'), { scope: 'this' });
+  assertEquals(f('Put a red dot on the map. Example dot com.'), null);
   assertEquals(f('Hey Dot delete this please'), { scope: 'this' });
   assertEquals(f('Hey dott, forget it.'), { scope: 'this' });
 });
@@ -69,7 +71,10 @@ Deno.test('findAsks: skips forget commands, short fragments and plain mentions',
 
 Deno.test('wake word: Dot only counts at the start of a sentence', () => {
   assertEquals(findAsks('Visit our site dot com for details. Polka dot dresses are back, hey.'), []);
-  assertEquals(findAsks('That is it. Dot, book a table for four tonight.'), ['book a table for four tonight']);
+  // A bare "Dot," is not the wake phrase: only "Hey Dot" makes a request.
+  assertEquals(findAsks('That is it. Dot, book a table for four tonight.'), []);
+  assertEquals(findAsks('Dot, put a red dot on the map where the venue is and send it to the group.'), []);
+  assertEquals(findAsks('That is it. Hey Dot, book a table for four tonight.'), ['book a table for four tonight']);
   assertEquals(findAsks('I love the dot pattern on this band, it is nice.'), []);
   assertEquals(f('the dot, forget that.'), null);
 });

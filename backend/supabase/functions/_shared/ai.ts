@@ -401,7 +401,9 @@ or "" if unclear. scene.note: anything about the surroundings worth remembering,
 
 The owner's AI assistant is called Dot. When anyone speaks to it ("Hey Dot, ...", "Dot, forget that"), keep those
 words exactly, including "Hey Dot" or "Dot," at the start, and set to: "Dot". Never drop or reword them.
-Only do this when the word "Dot" is clearly spoken. Never add "Hey Dot" to a line where it was not said.
+Only do this when the word "Dot" is clearly spoken as a name at the start. Never add "Hey Dot" or "Dot," to a line
+where it was not said. The ordinary word "dot" inside a sentence ("a red dot on the map", "example dot com") is not
+the assistant: keep it as said, and that line is not to Dot.
 
 Text rules: write each line as spoken, in Latin script only. English stays English; Urdu is written as Roman Urdu
 ("theek hai, kal milte hain"). Never use Urdu/Arabic script. Skip noise, music lyrics and filler. "at" is mm:ss.
