@@ -36,7 +36,6 @@ Dot's audience is international (founders and leaders first). Urdu support is no
 6. **Boring reliability** (pains 4, 7). The band pairs once like earbuds, buffers audio in its own memory when the phone is away, and the app shows when it last synced. No SD cards, no buttons to remember.
 
 ## Vexo right now (YC F26 Demo Day reel, `DgrQrR-sqzl`, 2026-12-11)
-Transcript in `vexo-audio/DgrQrR-sqzl.txt`, frames in `vexo-img/demo/`.
 - **Pitch:** "a personal assistant on your wrist": remembers everything you say and hear, and proactively does things for you.
 - **Listens 24/7 for 4+ days** on one charge.
 - **Voice commands with "Hey Vexo":** make a shopping list, order a present, do my emails, book a hotel, organize my finances, "send a follow-up email to all the founders I met today".

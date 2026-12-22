@@ -50,7 +50,7 @@ Vexo ships a custom PCB. A XIAO stacked on a 6 mm battery needs 16 mm here. Gett
 - Print the shell top-down and the lid flat, with the bars on the bed.
 - Clearance is 0.2 mm per side (`CLEAR`).
 
-## What Vexo's build reels show (checked 2026-12-10, `research/vexo-img/`)
+## What Vexo's build reels show (checked 2026-12-10)
 - **Material:** v1/v2 prototypes are **matte-black resin (SLA)** prints, a hinged two-part pod (`haris-v2-*.jpg`). Production moved to **anodised aluminium shells** with resin carriers inside (`kiani-production-parts.png`). So: resin for our prototype too, not PLA.
 - **Thickness:** their v2 resin pods are about as chunky as ours ("looks like a TV" in comments). They only got thin with their **own PCB** (green custom boards in the production photo). 14 mm is fine for a prototype.
 - **Board:** v2 is a **plain XIAO** (base board only; the back of the board is bare, no Sense add-on visible, `v2-24.jpg`, `v2-39.jpg`) with a pouch LiPo soldered on by wires. The mic isn't visible in any frame, so a separate tiny mic is likely. Their band streams audio to the phone over BLE.

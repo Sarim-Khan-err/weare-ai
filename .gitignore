@@ -11,9 +11,9 @@ backend/supabase/.temp/
 .DS_Store
 Thumbs.db
 
-# Downloaded competitor reels (large, third-party)
-research/vexo-audio/*.mp4
-research/vexo-audio/*.info.json
+# Third-party research material and competition drafts: keep these local
+research/vexo-*
+competitions/
 
 # Eval audio (generated or recorded voices)
 evals/audio/
