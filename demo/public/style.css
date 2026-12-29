@@ -1,0 +1,25 @@
+:root{--paper:#f4f2ef;--ink:#1c1510;--muted:#6f655e;--line:#ddd6cf;--ember:#b8430a;--glow:#fdeedb;--sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans)}
+main{width:min(100% - 32px,860px);margin:0 auto;padding:28px 0 64px}
+header{display:flex;align-items:center;gap:10px;font-size:18px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.15;letter-spacing:-.02em;margin:32px 0 10px;text-wrap:balance}
+.lead{color:var(--muted);margin:0 0 24px;max-width:60ch}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:9px 14px;min-height:42px}
+button:hover{border-color:var(--ember)}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #e88e32;outline-offset:2px}
+.primary{background:var(--ember);border-color:var(--ember);color:#fff;font-weight:600;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.chips [aria-pressed=true]{background:var(--glow);border-color:var(--ember)}
+textarea,input{width:100%;font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+textarea{resize:vertical;display:block}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:12px}small,.meta{color:var(--muted);font-size:14px}
+#status{min-height:26px;margin:18px 0 0}#status.error{color:#a3260a}
+h2{font-size:19px;margin:28px 0 10px}.summary{font-size:18px;margin:6px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;overflow-wrap:anywhere}
+.card b{display:block}.card q{display:block;color:var(--muted);font-size:14px;margin:6px 0}.card button{margin-top:6px}
+.due{color:var(--ember);font-size:14px;font-weight:600}.none{color:var(--muted)}
+.draft{border-color:var(--ember)}.draft label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+.actions{display:flex;gap:8px;margin-top:8px}.done{background:var(--glow)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:640px){.grid{grid-template-columns:1fr;gap:0}.row{flex-direction:column;align-items:stretch}}

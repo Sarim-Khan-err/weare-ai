@@ -1,0 +1,6 @@
+# Only what the demo needs is sent to Docker (never keys or .env files)
+*
+!backend/supabase/functions/_shared
+!demo/server.ts
+!demo/public
+**/*_test.ts

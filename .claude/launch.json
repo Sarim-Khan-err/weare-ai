@@ -29,6 +29,18 @@
         "--silent"
       ],
       "port": 8090
+    },
+    {
+      "name": "dot-demo-fake-ai",
+      "runtimeExecutable": "deno",
+      "runtimeArgs": [
+        "run",
+        "--allow-net",
+        "--allow-env",
+        "--allow-read",
+        "demo/fake_ai.ts"
+      ],
+      "port": 8088
     }
   ]
 }
